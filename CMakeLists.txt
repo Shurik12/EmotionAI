@@ -109,6 +109,17 @@ endif()
 set(WITH_TORCH "${CMAKE_CURRENT_SOURCE_DIR}/contrib/libtorch" CACHE PATH "Path to LibTorch")
 set(WITH_ONNX "${CMAKE_CURRENT_SOURCE_DIR}/contrib/onnxruntime" CACHE PATH "Path to onnxruntime")
 
+# contrib/emotiefflib uses WITH_TORCH/WITH_ONNX as *booleans* (`if (WITH_ONNX)`),
+# and a non-empty path is truthy even when the directory is absent — that made
+# it require ONNX Runtime on machines where only LibTorch was installed. Shadow
+# an absent backend with OFF for the subdirectory and the checks below.
+if(NOT EXISTS "${WITH_TORCH}")
+    set(WITH_TORCH OFF)
+endif()
+if(NOT EXISTS "${WITH_ONNX}")
+    set(WITH_ONNX OFF)
+endif()
+
 # contrib/emotiefflib calls FetchContent without setting CMP0135, which emits
 # a developer warning on every configure. Default the policy to NEW here (we
 # cannot edit the submodule) so extracted deps get current timestamps.
