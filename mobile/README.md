@@ -10,6 +10,7 @@ mobile/                      Capacitor project (this directory)
   assets/                    icon/splash sources for @capacitor/assets
   android/                   generated Android Studio project
   ios/                       generated Xcode project
+  ios/README.md              iOS build on GitHub Actions (no Mac) + signing guide
   STORE_LISTING.md           store copy + review notes
 ../frontend/mobile-app/      web entry point (index.html) for the app bundle
 ../frontend/src/mobile/      mobile shell: app bar + bottom tab bar
@@ -150,6 +151,9 @@ prerequisites are done:
 2. **Large uploads** — resumable chunked upload implemented.
 3. **JDK 21** — documented and wired into `make mobile_android`.
 4. **Icons/splash + in-app wellness disclaimer** — done.
+5. **iOS build on GitHub** — see [`ios/README.md`](ios/README.md): a macOS runner builds the
+   app; the unsigned simulator check needs no Apple account, a signed IPA/TestFlight needs the
+   signing secrets.
 
 Still required, and store-account specific:
 

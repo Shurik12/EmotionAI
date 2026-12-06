@@ -32,6 +32,8 @@ training/processed_images/
 .env
 # Local dev-only overrides (e.g. Vite API_URL → localhost:80); not for the repo
 .env.development
+# CI/local mobile build override (Vite loads .env.mobile.local over .env.mobile)
+frontend/.env.mobile.local
 
 # CodeGraph index (regenerated locally, not source)
 .codegraph/
