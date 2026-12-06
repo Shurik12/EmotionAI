@@ -71,15 +71,27 @@ cd contrib/emotiefflib
 git submodule update --init --recursive
 cd ../..
 
-# Install onnx
-echo "Installing onnx..."
-wget https://github.com/microsoft/onnxruntime/releases/download/v1.21.0/onnxruntime-linux-x64-1.21.0.tgz -P contrib/
-tar zxvf contrib/onnxruntime-linux-x64-1.21.0.tgz -C contrib/
-mv contrib/onnxruntime-linux-x64-1.21.0 contrib/onnxruntime
-rm contrib/onnxruntime-linux-x64-1.21.0.tgz
-mkdir contrib/onnxruntime/lib64
-mv contrib/onnxruntime/lib/*.so* contrib/onnxruntime/lib64/
-cp contrib/onnxruntime/lib/cmake/onnxruntime/onnxruntimeConfig.cmake contrib/onnxruntime/lib/cmake/onnxruntime/ONNXRuntimeConfig.cmake
+# Install onnx (optional)
+#
+# Microsoft removed the GitHub release assets for ONNX Runtime (the download
+# now returns 404), which used to abort this script under `set -e`. The server
+# runs the torch backend (`model.backend: torch`), so a missing ONNX only means
+# HAVE_ONNX is not defined — keep going instead of failing the whole install.
+echo "Installing onnx (optional)..."
+if wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.21.0/onnxruntime-linux-x64-1.21.0.tgz -P contrib/; then
+    tar zxf contrib/onnxruntime-linux-x64-1.21.0.tgz -C contrib/
+    rm -rf contrib/onnxruntime
+    mv contrib/onnxruntime-linux-x64-1.21.0 contrib/onnxruntime
+    rm -f contrib/onnxruntime-linux-x64-1.21.0.tgz
+    mkdir -p contrib/onnxruntime/lib64
+    mv contrib/onnxruntime/lib/*.so* contrib/onnxruntime/lib64/
+    cp contrib/onnxruntime/lib/cmake/onnxruntime/onnxruntimeConfig.cmake contrib/onnxruntime/lib/cmake/onnxruntime/ONNXRuntimeConfig.cmake
+    echo "✓ ONNX Runtime installed"
+else
+    rm -f contrib/onnxruntime-linux-x64-1.21.0.tgz
+    echo "WARNING: ONNX Runtime download failed; continuing without ONNX."
+    echo "         The server builds with the torch backend (model.backend: torch)."
+fi
 
 # Install torch
 echo "Installing libtorch..."
