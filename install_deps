@@ -73,22 +73,29 @@ cd ../..
 
 # Install onnx (optional)
 #
-# Microsoft removed the GitHub release assets for ONNX Runtime (the download
-# now returns 404), which used to abort this script under `set -e`. The server
-# runs the torch backend (`model.backend: torch`), so a missing ONNX only means
-# HAVE_ONNX is not defined — keep going instead of failing the whole install.
+# Microsoft removed the ONNX Runtime GitHub release assets (the old tarball URL
+# now returns 404). The official NuGet package for the same version ships the
+# Linux .so and the C++ headers, so assemble the expected layout from it. The
+# server runs the torch backend, so a failure is still non-fatal.
 echo "Installing onnx (optional)..."
-if wget -q https://github.com/microsoft/onnxruntime/releases/download/v1.21.0/onnxruntime-linux-x64-1.21.0.tgz -P contrib/; then
-    tar zxf contrib/onnxruntime-linux-x64-1.21.0.tgz -C contrib/
+ONNX_VERSION="1.21.0"
+ONNX_NUPKG="contrib/onnxruntime-${ONNX_VERSION}.nupkg"
+if wget -q "https://www.nuget.org/api/v2/package/Microsoft.ML.OnnxRuntime/${ONNX_VERSION}" -O "${ONNX_NUPKG}"; then
     rm -rf contrib/onnxruntime
-    mv contrib/onnxruntime-linux-x64-1.21.0 contrib/onnxruntime
-    rm -f contrib/onnxruntime-linux-x64-1.21.0.tgz
-    mkdir -p contrib/onnxruntime/lib64
-    mv contrib/onnxruntime/lib/*.so* contrib/onnxruntime/lib64/
-    cp contrib/onnxruntime/lib/cmake/onnxruntime/onnxruntimeConfig.cmake contrib/onnxruntime/lib/cmake/onnxruntime/ONNXRuntimeConfig.cmake
-    echo "✓ ONNX Runtime installed"
+    mkdir -p contrib/onnxruntime/include contrib/onnxruntime/lib64 \
+             contrib/onnxruntime/lib/cmake/onnxruntime
+    unzip -q -j "${ONNX_NUPKG}" 'build/native/include/*' -d contrib/onnxruntime/include
+    unzip -q -j "${ONNX_NUPKG}" 'runtimes/linux-x64/native/*.so*' -d contrib/onnxruntime/lib64
+    rm -f "${ONNX_NUPKG}"
+    # find_package(onnxruntime/ONNXRuntime) only needs a config to exist; the
+    # include and library paths are set explicitly by the CMake files.
+    printf 'set(onnxruntime_FOUND TRUE)\n' \
+        > contrib/onnxruntime/lib/cmake/onnxruntime/onnxruntimeConfig.cmake
+    printf 'set(ONNXRuntime_FOUND TRUE)\n' \
+        > contrib/onnxruntime/lib/cmake/onnxruntime/ONNXRuntimeConfig.cmake
+    echo "✓ ONNX Runtime installed from NuGet"
 else
-    rm -f contrib/onnxruntime-linux-x64-1.21.0.tgz
+    rm -f "${ONNX_NUPKG}"
     echo "WARNING: ONNX Runtime download failed; continuing without ONNX."
     echo "         The server builds with the torch backend (model.backend: torch)."
 fi
