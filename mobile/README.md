@@ -40,21 +40,22 @@ make mobile_android # also build a debug APK (Android SDK + JDK 21)
 | Target | Needs |
 |---|---|
 | Web bundle only | Node 20+, `npm` |
-| Android | Android Studio + **JDK 21** (Gradle 8.11.1 rejects JDK 24+), an emulator or device |
+| Android | Android Studio + **JDK 21 with `javac`** (a JRE-only package fails with `does not provide ... [JAVA_COMPILER]`; Gradle 8.11.1 rejects JDK 24+), an emulator or device |
 | iOS | macOS + Xcode 15+, CocoaPods (`sudo gem install cocoapods`), an Apple Developer account |
 
 On a machine where `java -version` reports 25 (as on the current dev box), point Gradle
-at 21 in the gitignored `mobile/android/local.properties`:
+at a JDK 21 **that includes `javac`** in the gitignored `mobile/android/local.properties`:
 
 ```properties
-sdk.dir=/usr/lib/android-sdk
-org.gradle.java.home=/usr/lib/jvm/java-21-openjdk-amd64
+sdk.dir=/home/alex/Android/Sdk
+org.gradle.java.home=/home/alex/jdk21
 ```
 
-`make mobile_android` uses `JAVA_HOME_ANDROID` (default
-`/usr/lib/jvm/java-21-openjdk-amd64`) and builds a debug APK. The full Android SDK
-(`platforms;android-35`, `build-tools;35.0.0`) is required; `platform-tools` alone is
-not enough.
+`make mobile_android` picks the first JDK 21 that has `bin/javac` among the system JVMs
+and `~/jdk21`; install one with
+`curl -L https://api.adoptium.net/v3/binary/latest/21/ga/linux/x64/jdk/hotspot/normal/eclipse | tar xz -C ~/jdk21 --strip-components=1`
+if the distro package is JRE-only. The full Android SDK (`platforms;android-35`,
+`build-tools;35.0.0`) is required; `platform-tools` alone is not enough.
 
 ## First run
 
