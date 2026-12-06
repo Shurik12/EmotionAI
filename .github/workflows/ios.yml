@@ -1,0 +1,212 @@
+name: iOS
+
+# Builds the Capacitor iOS app on a GitHub-hosted macOS runner, so no Mac is
+# needed locally. Two modes:
+#   * unsigned simulator build — always runs, needs no Apple account, validates
+#     that the Podfile/Swift/plugin project compiles;
+#   * signed IPA — runs only when the signing secrets are configured
+#     (see mobile/ios/README.md), and can upload to TestFlight.
+#
+# Trigger from Ubuntu:
+#   gh workflow run ios.yml -f export_method=app-store-connect -f upload_to_testflight=true
+
+on:
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: "Distribution method"
+        required: true
+        default: development
+        type: choice
+        options:
+          - development
+          - ad-hoc
+          - app-store-connect
+      upload_to_testflight:
+        description: "Upload the IPA to TestFlight (needs the App Store Connect secrets)"
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - "ios-v*"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "20"
+  BUNDLE_ID: tech.razuma.emotionai
+  SCHEME: App
+  WORKSPACE: mobile/ios/App/App.xcworkspace
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    env:
+      EXPORT_METHOD: ${{ github.event.inputs.export_method || 'development' }}
+      UPLOAD_TO_TESTFLIGHT: ${{ github.event.inputs.upload_to_testflight || false }}
+      # Overrides frontend/.env.mobile. Set the repository variable
+      # VITE_API_URL to point the app at another host.
+      VITE_API_URL: ${{ vars.VITE_API_URL || 'https://razuma.tech/api' }}
+      VITE_API_TOKEN: ${{ secrets.VITE_API_TOKEN }}
+      HAS_SIGNING: ${{ secrets.IOS_CERT_P12_BASE64 != '' && secrets.IOS_PROVISION_PROFILE_BASE64 != '' }}
+      HAS_TESTFLIGHT: ${{ secrets.APPSTORE_API_KEY_ID != '' && secrets.APPSTORE_API_ISSUER_ID != '' && secrets.APPSTORE_API_PRIVATE_KEY_BASE64 != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Toolchain info
+        run: |
+          xcodebuild -version
+          if ! command -v pod >/dev/null 2>&1; then
+            brew install cocoapods
+          fi
+          pod --version
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            frontend/package-lock.json
+            mobile/package-lock.json
+
+      - name: Build the mobile web bundle
+        run: |
+          # A local env file wins over the committed .env.mobile, so CI can
+          # point the app at the live API without editing the repo.
+          echo "VITE_API_URL=${VITE_API_URL}" > frontend/.env.mobile.local
+          if [ -n "${VITE_API_TOKEN}" ]; then
+            echo "VITE_API_TOKEN=${VITE_API_TOKEN}" >> frontend/.env.mobile.local
+          fi
+          cd frontend
+          npm ci
+          npm run build:mobile
+
+      - name: Install Capacitor and sync iOS
+        run: |
+          cd mobile
+          npm ci
+          npx cap sync ios
+          cd ios/App
+          pod install
+
+      # No Apple account needed: proves the Xcode project + Pods compile.
+      - name: Build for simulator (no signing)
+        run: |
+          set -o pipefail
+          xcodebuild -workspace "${WORKSPACE}" -scheme "${SCHEME}" \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build > build-sim.log 2>&1 \
+            || { tail -120 build-sim.log; exit 1; }
+          echo "Simulator build OK"
+
+      - name: Import signing assets
+        if: env.HAS_SIGNING == 'true'
+        env:
+          CERT_P12_BASE64: ${{ secrets.IOS_CERT_P12_BASE64 }}
+          CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+          PROFILE_BASE64: ${{ secrets.IOS_PROVISION_PROFILE_BASE64 }}
+        run: |
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -lut 21600 build.keychain
+
+          echo "$CERT_P12_BASE64" | base64 -d > /tmp/dist.p12
+          security import /tmp/dist.p12 -k build.keychain -P "$CERT_PASSWORD" \
+            -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$KEYCHAIN_PASSWORD" build.keychain >/dev/null
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROFILE_BASE64" | base64 -d \
+            > "$HOME/Library/MobileDevice/Provisioning Profiles/profile.mobileprovision"
+
+          # Derive the profile name and team id from the profile itself, so the
+          # secrets stay minimal.
+          PROFILE_PATH="$HOME/Library/MobileDevice/Provisioning Profiles/profile.mobileprovision"
+          PROFILE_NAME="$(security cms -D -i "$PROFILE_PATH" \
+            | /usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin)"
+          TEAM_ID="$(security cms -D -i "$PROFILE_PATH" \
+            | /usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' /dev/stdin)"
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "TEAM_ID=$TEAM_ID" >> "$GITHUB_ENV"
+          echo "Using profile '$PROFILE_NAME' (team $TEAM_ID)"
+
+      - name: Archive and export IPA
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace "${WORKSPACE}" -scheme "${SCHEME}" \
+            -configuration Release \
+            -archivePath build/Razuma.xcarchive \
+            -destination 'generic/platform=iOS' \
+            DEVELOPMENT_TEAM="${TEAM_ID}" \
+            CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
+            archive > build-archive.log 2>&1 \
+            || { tail -150 build-archive.log; exit 1; }
+
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>${EXPORT_METHOD}</string>
+            <key>teamID</key><string>${TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>stripSwiftSymbols</key><true/>
+            <key>provisioningProfiles</key><dict>
+              <key>${BUNDLE_ID}</key><string>${PROFILE_NAME}</string>
+            </dict>
+          </dict></plist>
+          EOF
+
+          xcodebuild -exportArchive -archivePath build/Razuma.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist \
+            -exportPath build/ipa \
+            > build-export.log 2>&1 \
+            || { tail -150 build-export.log; exit 1; }
+          ls -lh build/ipa
+
+      - name: Upload to TestFlight
+        if: env.HAS_SIGNING == 'true' && env.HAS_TESTFLIGHT == 'true' && env.UPLOAD_TO_TESTFLIGHT == 'true'
+        env:
+          API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
+          API_PRIVATE_KEY_BASE64: ${{ secrets.APPSTORE_API_PRIVATE_KEY_BASE64 }}
+        run: |
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$API_PRIVATE_KEY_BASE64" | base64 -d \
+            > "$HOME/.appstoreconnect/private_keys/AuthKey_${API_KEY_ID}.p8"
+          IPA="$(ls build/ipa/*.ipa | head -1)"
+          xcrun altool --upload-app --type ios --file "$IPA" \
+            --apiKey "$API_KEY_ID" --apiIssuer "$API_ISSUER_ID"
+
+      - name: Upload IPA artifact
+        if: env.HAS_SIGNING == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: razuma-ios-${{ github.run_number }}
+          path: build/ipa/*.ipa
+          retention-days: 14
+
+      - name: Upload build logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-build-logs-${{ github.run_number }}
+          path: |
+            build-sim.log
+            build-archive.log
+            build-export.log
+          if-no-files-found: ignore
+          retention-days: 7
