@@ -125,7 +125,15 @@ endif()
 # cannot edit the submodule) so extracted deps get current timestamps.
 set(CMAKE_POLICY_DEFAULT_CMP0135 NEW)
 
+# The emotiefflib subproject reuses the BUILD_TESTS variable name, so the
+# top-level default (ON) would build its own gtest suite. That is not wanted —
+# and its gtest_discover_tests step fails on CI without the runtime libs on the
+# loader path. Disable it for the contrib tree only, then restore the value for
+# the project's own tests below.
+set(_project_build_tests ${BUILD_TESTS})
+set(BUILD_TESTS OFF)
 add_subdirectory(contrib)
+set(BUILD_TESTS ${_project_build_tests})
 
 if(EXISTS ${WITH_TORCH})
     find_package(Torch REQUIRED PATHS ${WITH_TORCH})
