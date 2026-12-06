@@ -1,9 +1,9 @@
 MODELS_DIR := contrib/emotiefflib/models
 
-# JDK used by the Android Gradle build. Auto-detected on Debian/Ubuntu; override
-# with `make mobile_android JAVA_HOME_ANDROID=/path/to/jdk21` elsewhere (Gradle
-# 8.11 rejects JDK 24+).
-JAVA_HOME_ANDROID ?= $(firstword $(wildcard /usr/lib/jvm/java-21-openjdk-amd64) $(wildcard /usr/lib/jvm/java-21-openjdk*))
+# JDK used by the Android Gradle build. Prefer a JDK 21 that actually ships
+# javac (a JRE-only package fails with "does not provide ... [JAVA_COMPILER]").
+# Override with `make mobile_android JAVA_HOME_ANDROID=/path/to/jdk21`.
+JAVA_HOME_ANDROID ?= $(firstword $(foreach d,$(wildcard /usr/lib/jvm/java-21-openjdk-amd64 $(HOME)/jdk21 /usr/lib/jvm/java-21-openjdk*),$(if $(wildcard $(d)/bin/javac),$(d))))
 
 .PHONY: help install python_env models configure build_backend build_frontend build benchmark benchmark_focus benchmark_ai_cost test \
         test_integration up up-build down re-up clean clean-data balance \
