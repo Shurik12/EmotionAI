@@ -1652,7 +1652,15 @@ void Server::handleAnalyticsEvent(const std::shared_ptr<ClientContext> &context,
         const std::string user_id =
             AnalyticsLogger::anonymousUserId(client_id, context->client_ip, user_agent);
 
-        analytics.logProductEvent(user_id, session_id, event_id, event_name, props, client_ts);
+        if (!analytics.logProductEvent(user_id, session_id, event_id, event_name, props, client_ts))
+        {
+            // The dedupe key was claimed above; release it so a retry can log
+            // the event once the sink is writable again.
+            if (dragonfly_manager_)
+                dragonfly_manager_->del_raw("analytics:event:" + event_id);
+            sendErrorResponse(context->fd, 503, "Analytics unavailable");
+            return;
+        }
         sendHttpResponse(context->fd, 200, "application/json", R"({"status":"ok"})");
     }
     catch (const std::exception &e)

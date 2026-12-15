@@ -21,6 +21,15 @@ export const getClientId = () => {
   }
 };
 
+// Remove the anonymous client id on an explicit "delete my data".
+export const clearClientId = () => {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(CLIENT_ID_KEY);
+  } catch {
+    // Non-fatal.
+  }
+};
+
 // Full page URL (carries ?utm_source=... when the visitor arrived from a
 // campaign). The server also reads the standard Referer header, so UTM data
 // survives even when this header is absent.

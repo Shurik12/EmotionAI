@@ -8,7 +8,8 @@ import { Focus } from '../components/Focus';
 import { Privacy } from '../components/Privacy';
 import { PracticesApp } from '../practices/PracticesApp';
 import { wipePracticeData } from '../practices/store/practiceStore';
-import { configureAnalytics, trackAppOpen } from '../practices/utils/analytics';
+import { clearAnalyticsData, configureAnalytics, trackAppOpen } from '../practices/utils/analytics';
+import { clearClientId } from '../utils/clientId';
 import { apiClient } from '../api/client';
 import '../styles/global.css';
 import './mobile.css';
@@ -80,6 +81,7 @@ const Shell = () => {
   const { currentPage, navigateTo } = useNavigation();
   const { t, language, setLanguage } = useLanguage();
   const [deleteState, setDeleteState] = useState('idle'); // idle | working | done | error
+  const [practicesDirty, setPracticesDirty] = useState(null);
 
   const page = PAGES.includes(currentPage) ? currentPage : 'detector';
 
@@ -94,6 +96,10 @@ const Shell = () => {
     if (!PAGES.includes(currentPage)) navigateTo('detector');
   }, [currentPage, navigateTo]);
 
+  useEffect(() => {
+    if (page !== 'practices') setPracticesDirty(null);
+  }, [page]);
+
   // Data deletion: revoking the device token also drops the saved baseline on
   // the server, so this is the app's "delete my data" action.
   const handleDeleteData = async () => {
@@ -107,9 +113,11 @@ const Shell = () => {
     } catch {
       setDeleteState('error');
     } finally {
-      // Practice history is device-local, so the profile deletion action must
-      // clear it too — otherwise "delete my data" would leave attempts behind.
+      // Practice history, queued analytics and the anonymous client id are
+      // device-local, so profile deletion must clear them too.
+      clearAnalyticsData();
       wipePracticeData();
+      clearClientId();
     }
   };
 
@@ -140,7 +148,7 @@ const Shell = () => {
       <main className="app mobile-content" key={page}>
         {page === 'detector' && <Detector />}
         {page === 'focus' && <Focus />}
-        {page === 'practices' && <PracticesApp />}
+        {page === 'practices' && <PracticesApp onDirtyChange={setPracticesDirty} />}
         {page === 'privacy' && (
           <>
             <p className="mobile-wellness-note">{t('mobile.wellnessNote')}</p>
@@ -177,7 +185,17 @@ const Shell = () => {
               type="button"
               className={`mobile-tab${active ? ' is-active' : ''}`}
               aria-current={active ? 'page' : undefined}
-              onClick={() => navigateTo(tab.page)}
+              onClick={() => {
+                if (active) return;
+                if (
+                  page === 'practices' &&
+                  practicesDirty &&
+                  !window.confirm(t('practices.record.leaveTabConfirm'))
+                ) {
+                  return;
+                }
+                navigateTo(tab.page);
+              }}
             >
               <TabIcon page={tab.page} />
               <span>{t(tab.labelKey)}</span>

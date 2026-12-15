@@ -71,7 +71,7 @@ public:
 
     // One client-side product event (practices pilot). `props` must already be
     // sanitized by the HTTP handler: codes/counts only, never free text/media.
-    void logProductEvent(const std::string &user_id,
+    bool logProductEvent(const std::string &user_id,
                          const std::string &session_id,
                          const std::string &event_id,
                          const std::string &event_name,
@@ -82,7 +82,7 @@ private:
     AnalyticsLogger() = default;
     ~AnalyticsLogger();
 
-    void writeLine(const nlohmann::json &record);
+    bool writeLine(const nlohmann::json &record);
     static std::string nowIso8601Utc();
 
     mutable std::mutex mutex_;

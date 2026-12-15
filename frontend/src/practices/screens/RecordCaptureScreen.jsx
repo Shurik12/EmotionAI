@@ -16,10 +16,12 @@ export const RecordCaptureScreen = ({
   onComplete,
   onTryVoice,
   onQuickPick,
+  onDirtyChange,
 }) => {
   const recorder = useRecorder({ format, maxSeconds: RECORD_MAX_SECONDS });
   const videoRef = useRef(null);
   const deniedTrackedRef = useRef(false);
+  const completingRef = useRef(false);
 
   const {
     phase,
@@ -38,6 +40,12 @@ export const RecordCaptureScreen = ({
   useEffect(() => {
     prepare();
   }, [prepare]);
+
+  useEffect(() => {
+    const dirty = phase === 'recording' || phase === 'preview' ? { format } : null;
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(null);
+  }, [phase, format, onDirtyChange]);
 
   useEffect(() => {
     if (
@@ -59,6 +67,10 @@ export const RecordCaptureScreen = ({
     };
   }, [stream]);
 
+  useEffect(() => {
+    if (phase === 'preview') completingRef.current = false;
+  }, [phase]);
+
   const handleBack = () => {
     const hadRecording = phase === 'recording' || phase === 'preview';
     if (hadRecording) {
@@ -75,6 +87,8 @@ export const RecordCaptureScreen = ({
   });
 
   const handleComplete = () => {
+    if (completingRef.current) return;
+    completingRef.current = true;
     const durationSec = duration;
     track('recording_confirmed', { format, duration_sec: durationSec });
     cancel();
@@ -82,8 +96,9 @@ export const RecordCaptureScreen = ({
   };
 
   const handleStart = () => {
-    track('recording_started', { format });
-    start();
+    if (start()) {
+      track('recording_started', { format });
+    }
   };
 
   const isVideo = format === 'video';
@@ -101,6 +116,7 @@ export const RecordCaptureScreen = ({
                 src={previewUrl}
                 controls
                 playsInline
+                aria-label={t('practices.record.videoPreview')}
               />
             ) : (
               <video
@@ -109,6 +125,7 @@ export const RecordCaptureScreen = ({
                 autoPlay
                 muted
                 playsInline
+                aria-label={t('practices.record.cameraPreview')}
               />
             )}
             {phase === 'recording' && <span className="practices-recording-dot" />}
@@ -129,7 +146,7 @@ export const RecordCaptureScreen = ({
           </div>
         )}
 
-        <div className="practices-capture-status">
+        <div className="practices-capture-status" role="status" aria-live="polite">
           {phase === 'preparing' && t('practices.record.preparing')}
           {phase === 'ready' && t('practices.record.ready')}
           {phase === 'recording' && (
@@ -149,11 +166,16 @@ export const RecordCaptureScreen = ({
         )}
 
         {phase === 'preview' && !isVideo && (
-          <audio className="practices-audio-player" src={previewUrl} controls />
+          <audio
+            className="practices-audio-player"
+            src={previewUrl}
+            controls
+            aria-label={t('practices.record.audioPreview')}
+          />
         )}
 
         {phase === 'error' && (
-          <div className="practices-record-error">
+          <div className="practices-record-error" role="alert">
             <p>{t('practices.record.errorFallback')}</p>
             <div className="practices-card-actions">
               {isVideo && (

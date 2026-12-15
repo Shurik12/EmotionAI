@@ -23,9 +23,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Razuma uses the camera to analyse emotions while you work on a task. / Razuma использует камеру, чтобы анализировать эмоции во время работы над задачей.</string>
+	<string>Razuma uses the camera for Focus emotion capture and for a user-initiated video circle in Practices. The recording is previewed on the device and is not stored. / Razuma использует камеру для захвата эмоций в Focus и для видеокружка в «Практиках». Запись используется только для предпросмотра на устройстве и не сохраняется.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Razuma uses the microphone only if you record audio for analysis. / Razuma использует микрофон, только если вы записываете аудио для анализа.</string>
+	<string>Razuma uses the microphone for Focus analysis and for a user-initiated voice recording in Practices. The recording is previewed on the device and is not stored. / Razuma использует микрофон для анализа в Focus и для голосовой записи в «Практиках». Запись используется только для предпросмотра на устройстве и не сохраняется.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Razuma opens your library so you can pick a photo or video to analyse. / Razuma открывает галерею, чтобы вы могли выбрать фото или видео для анализа эмоций.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -366,8 +366,8 @@ the landing, Compass and Detector/Focus screens. It is local-first for the pilot
   active record has `phase: 'player' | 'result'`, so a tab switch on the rating screen restores
   the result instead of losing it. On load, any `in_progress` attempt without a live active
   record is closed as interrupted. Practice/recording data is device-local; no backend route
-  or account is involved. `wipePracticeData()` is the single entry point for the global "delete
-  profile" action in `MobileApp`.
+  or account is involved. The global "delete profile" action clears practice data, the
+  analytics queue/session/first-open marker and the anonymous client id.
 - **Catalog:** `catalog.v1.json` ships in the bundle (11 demo practices, RU/EN, versions,
   `published`, steps whose durations must sum to `durationSec`). `utils/catalog.js` validates
   this in dev; attempts store a title/version snapshot so unpublished practices stay readable
@@ -385,15 +385,18 @@ the landing, Compass and Detector/Focus screens. It is local-first for the pilot
   stores only `{format, durationSec, text, analysis, correctedState}`. History has a
   «Записи» section with delete. Android declares `RECORD_AUDIO` and
   `android.hardware.microphone`; iOS already had camera/microphone usage strings. Permission
-  denial offers "try voice" and quick-pick. F09 analysis is still a null placeholder.
+  denial offers "try voice" and quick-pick. Switching mobile tabs during capture/preview/note
+  prompts before discarding; the player records real wall-clock duration. F09 analysis is still
+  a null placeholder.
 - **Analytics (ТЗ §7):** `utils/analytics.js` queues allowlisted code/number/boolean events in
   `localStorage` and flushes them with a stable `event_id`; `MobileApp` injects the API transport
   and calls `trackAppOpen()` once per launch (`first_open` / `app_open`). The C++ route
   `POST /api/analytics/event` validates the event allowlist, strips every non-allowlisted prop
   (no story text/media/transcript), dedupes `event_id` in Dragonfly for 7 days and writes a
   `source:"client"` record via `AnalyticsLogger::logProductEvent`. Transient failures
-  (network/5xx/429) stay queued; other 4xx responses are dropped. The endpoint must be deployed
-  before events reach the live API.
+  (network/5xx/429/401/404/408) stay queued and retry with backoff; other 4xx responses are
+  dropped. A failed JSONL write releases the dedupe key and returns 503. The endpoint must be
+  deployed before events reach the live API.
 - **Theme:** all styles are scoped to `.practices-root`; the fixed shell chrome is only
   recoloured while the tab is active (`.mobile-shell--practices`). Keep new screens inside
   `practices/` rather than adding landing CSS.

@@ -86,6 +86,15 @@ const safeWrite = (key, value) => {
   }
 };
 
+const safeRemove = (key) => {
+  try {
+    window.localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 const makeId = () => {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
@@ -334,21 +343,15 @@ export const loadActiveSession = () => {
 };
 
 export const clearActiveSession = () => {
-  try {
-    window.localStorage.removeItem(ACTIVE_KEY);
-  } catch {
-    // Non-fatal.
-  }
+  safeRemove(ACTIVE_KEY);
 };
 
 // One entry point for the Privacy tab's "delete my data" action, so callers do
-// not depend on the storage key names or the state shape. Remove the key rather
+// not depend on the storage key names or the state shape. Remove keys rather
 // than writing an empty state: deletion must still work when storage is full.
+// Returns false if either key could not be removed.
 export const wipePracticeData = () => {
-  try {
-    window.localStorage.removeItem(STATE_KEY);
-  } catch {
-    // Non-fatal: the in-memory screen state was already discarded.
-  }
-  clearActiveSession();
+  const stateRemoved = safeRemove(STATE_KEY);
+  const activeRemoved = safeRemove(ACTIVE_KEY);
+  return stateRemoved && activeRemoved;
 };
