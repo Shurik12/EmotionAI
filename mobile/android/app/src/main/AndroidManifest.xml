@@ -33,13 +33,18 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Razuma Focus streams camera frames through getUserMedia(). The WebView
-         denies the request unless CAMERA is declared; Capacitor's
-         BridgeWebChromeClient then prompts for the runtime grant. Audio is not
-         captured by the app (Focus uses audio:false and uploads come from the
-         system picker), so RECORD_AUDIO is intentionally not requested. -->
+    <!-- Razuma Focus streams camera frames through getUserMedia(), and
+         "Рассказать, что произошло" records voice/video through MediaRecorder.
+         The WebView denies getUserMedia unless CAMERA and RECORD_AUDIO are
+         declared; Capacitor's BridgeWebChromeClient then prompts for the
+         runtime grants. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
-    <!-- Camera is optional so the app still installs on devices without one. -->
+    <!-- Camera and microphone are optional so the app still installs on devices
+         without them; the recording flow falls back to the other format or to
+         quick-pick. -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
 </manifest>

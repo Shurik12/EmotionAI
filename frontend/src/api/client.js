@@ -171,8 +171,12 @@ export const apiClient = {
     });
 
     if (!response.ok) {
-      const error = await response.json().catch(() => ({}));
-      throw new Error(error.error || error.message || `API Error: ${response.status}`);
+      const payload = await response.json().catch(() => ({}));
+      const error = new Error(
+        payload.error || payload.message || `API Error: ${response.status}`,
+      );
+      error.status = response.status;
+      throw error;
     }
 
     return response.json();

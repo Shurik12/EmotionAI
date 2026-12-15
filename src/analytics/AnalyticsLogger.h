@@ -69,6 +69,15 @@ public:
                     int status_code,
                     double duration_ms);
 
+    // One client-side product event (practices pilot). `props` must already be
+    // sanitized by the HTTP handler: codes/counts only, never free text/media.
+    void logProductEvent(const std::string &user_id,
+                         const std::string &session_id,
+                         const std::string &event_id,
+                         const std::string &event_name,
+                         const nlohmann::json &props,
+                         const std::string &client_ts);
+
 private:
     AnalyticsLogger() = default;
     ~AnalyticsLogger();

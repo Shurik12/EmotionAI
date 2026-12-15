@@ -207,6 +207,30 @@ void AnalyticsLogger::logRequest(const std::string &user_id,
     writeLine(record);
 }
 
+void AnalyticsLogger::logProductEvent(const std::string &user_id,
+                                      const std::string &session_id,
+                                      const std::string &event_id,
+                                      const std::string &event_name,
+                                      const nlohmann::json &props,
+                                      const std::string &client_ts)
+{
+    if (!enabled_)
+        return;
+
+    nlohmann::json record = {
+        {"ts", nowIso8601Utc()},
+        {"event", event_name},
+        {"source", "client"},
+        {"event_id", event_id},
+        {"user_id", user_id},
+        {"session_id", session_id.empty() ? nlohmann::json(nullptr) : nlohmann::json(session_id)},
+        {"client_ts", client_ts.empty() ? nlohmann::json(nullptr) : nlohmann::json(client_ts)},
+        {"props", props},
+    };
+
+    writeLine(record);
+}
+
 void AnalyticsLogger::logLlmCall(const std::string &user_id,
                                  const std::string &session_id,
                                  const std::string &call_type,

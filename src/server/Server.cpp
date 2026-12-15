@@ -1,9 +1,11 @@
 #include <filesystem>
 #include <fstream>
 #include <vector>
+#include <set>
 #include <thread>
 #include <sstream>
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <cstdint>
 #include <ctime>
@@ -88,6 +90,8 @@ namespace
             return "metrics_scrape";
         if (endpoint == "/api/health")
             return "health_check";
+        if (endpoint == "/api/analytics/event")
+            return "product_event";
         if (endpoint.rfind("/static", 0) == 0)
             return "static";
         if (endpoint.rfind("/api/", 0) == 0)
@@ -104,6 +108,108 @@ namespace
         const std::string rest = path.substr(prefix.size());
         const size_t slash = rest.find('/');
         return slash == std::string::npos ? rest : rest.substr(0, slash);
+    }
+
+    bool isAllowedProductEvent(const std::string &name)
+    {
+        static const std::set<std::string> allowed = {
+            "first_open", "app_open", "entry_selected",
+            "recording_started", "recording_confirmed", "recording_cancelled",
+            "permission_denied", "analysis_status", "goal_selected",
+            "card_shown", "practice_started", "practice_interrupted",
+            "practice_completed", "result_answered", "result_skipped",
+            "practice_saved", "practice_repeated", "note_saved",
+            "note_deleted", "history_cleared"};
+        return allowed.count(name) > 0;
+    }
+
+    bool isSafeCodeToken(const std::string &value, size_t max_len)
+    {
+        if (value.empty() || value.size() > max_len)
+            return false;
+        for (unsigned char c : value)
+        {
+            if (!(std::isalnum(c) || c == '-' || c == '_'))
+                return false;
+        }
+        return true;
+    }
+
+    bool isAllowedPropValue(const std::string &value,
+                            std::initializer_list<const char *> allowed)
+    {
+        for (const char *item : allowed)
+        {
+            if (value == item)
+                return true;
+        }
+        return false;
+    }
+
+    // Product analytics carries codes, numbers and booleans only — never the
+    // user's story, media, transcript or free-form note. Unknown keys are
+    // dropped rather than rejected so a new client field cannot break logging.
+    nlohmann::json sanitizeProductProps(const nlohmann::json &props)
+    {
+        nlohmann::json out = nlohmann::json::object();
+        if (!props.is_object())
+            return out;
+
+        auto copyEnum = [&](const char *key, std::initializer_list<const char *> allowed)
+        {
+            auto it = props.find(key);
+            if (it != props.end() && it->is_string())
+            {
+                const std::string value = it->get<std::string>();
+                if (isAllowedPropValue(value, allowed))
+                    out[key] = value;
+            }
+        };
+
+        copyEnum("entry", {"pick", "record", "history"});
+        copyEnum("format", {"voice", "video"});
+        copyEnum("goal", {"calm", "focus", "switch"});
+        copyEnum("answer", {"yes", "somewhat", "no"});
+        copyEnum("source", {"quick", "repeat", "history", "favorite"});
+        copyEnum("status", {"ok", "error", "timeout", "unavailable"});
+
+        auto practice_id = props.find("practice_id");
+        if (practice_id != props.end() && practice_id->is_string())
+        {
+            const std::string value = practice_id->get<std::string>();
+            if (isSafeCodeToken(value, 64))
+                out["practice_id"] = value;
+        }
+
+        for (const char *key : {"duration_sec", "elapsed_sec", "minutes"})
+        {
+            auto it = props.find(key);
+            if (it != props.end() && it->is_number())
+            {
+                const double value = it->get<double>();
+                if (std::isfinite(value) && value >= 0.0 && value <= 86400.0)
+                    out[key] = value;
+            }
+        }
+
+        auto sound = props.find("sound");
+        if (sound != props.end() && sound->is_boolean())
+            out["sound"] = sound->get<bool>();
+
+        return out;
+    }
+
+    bool isSafeTimestamp(const std::string &value)
+    {
+        if (value.empty() || value.size() > 40)
+            return false;
+        for (unsigned char c : value)
+        {
+            if (!(std::isdigit(c) || c == '-' || c == ':' || c == 'T' ||
+                  c == 'Z' || c == '.' || c == '+'))
+                return false;
+        }
+        return true;
     }
 }
 
@@ -409,7 +515,10 @@ void Server::setupRoutes()
         {"/api/auth/device", [this](auto &&ctx, auto &&body)
          { handleDeviceAuthCreate(ctx, body); }},
         {"/api/auth/revoke", [this](auto &&ctx, auto &&body)
-         { handleDeviceAuthRevoke(ctx, body); }}
+         { handleDeviceAuthRevoke(ctx, body); }},
+        // Client-side product analytics (practices pilot).
+        {"/api/analytics/event", [this](auto &&ctx, auto &&body)
+         { handleAnalyticsEvent(ctx, body); }}
     };
 
     // GET routes
@@ -437,7 +546,7 @@ void Server::setupRoutes()
                               "/api/upload_external_influence", "/api/external-influence/analyze",
                               "/api/focus/session", "/api/focus/breakdown", "/api/review",
                               "/api/upload/init", "/api/upload/chunk", "/api/upload/complete", "/api/upload/abort",
-                              "/api/auth/device", "/api/auth/revoke"})
+                              "/api/auth/device", "/api/auth/revoke", "/api/analytics/event"})
     {
         options_routes_[route] = [this](auto &&ctx)
         { handleOptions(ctx); };
@@ -1440,6 +1549,115 @@ void Server::handleStorageInfo(const std::shared_ptr<ClientContext> &context)
     catch (const std::exception &e)
     {
         LOG_ERROR("Error getting storage info: {}", e.what());
+        sendErrorResponse(context->fd, 500, "Internal server error");
+    }
+}
+
+void Server::handleAnalyticsEvent(const std::shared_ptr<ClientContext> &context,
+                                  const std::string &body)
+{
+    try
+    {
+        if (body.size() > 4096)
+        {
+            sendErrorResponse(context->fd, 413, "Event too large");
+            return;
+        }
+
+        nlohmann::json payload;
+        try
+        {
+            payload = nlohmann::json::parse(body);
+        }
+        catch (...)
+        {
+            sendErrorResponse(context->fd, 400, "Invalid JSON");
+            return;
+        }
+
+        if (!payload.is_object())
+        {
+            sendErrorResponse(context->fd, 400, "Expected JSON object");
+            return;
+        }
+
+        auto stringField = [&payload](const char *key) -> std::string
+        {
+            auto it = payload.find(key);
+            return (it != payload.end() && it->is_string())
+                       ? it->get<std::string>()
+                       : std::string();
+        };
+
+        const std::string event_name = stringField("event");
+        const std::string event_id = stringField("event_id");
+
+        if (!isAllowedProductEvent(event_name))
+        {
+            sendErrorResponse(context->fd, 400, "Unknown event");
+            return;
+        }
+        if (!isSafeCodeToken(event_id, 80))
+        {
+            sendErrorResponse(context->fd, 400, "Invalid event_id");
+            return;
+        }
+
+        nlohmann::json raw_props = nlohmann::json::object();
+        if (payload.contains("props"))
+        {
+            if (!payload["props"].is_object())
+            {
+                sendErrorResponse(context->fd, 400, "props must be an object");
+                return;
+            }
+            raw_props = payload["props"];
+        }
+        const nlohmann::json props = sanitizeProductProps(raw_props);
+
+        const std::string session_candidate = stringField("session_id");
+        const std::string session_id =
+            isSafeCodeToken(session_candidate, 64) ? session_candidate : std::string();
+        const std::string ts_candidate = stringField("ts");
+        const std::string client_ts =
+            isSafeTimestamp(ts_candidate) ? ts_candidate : std::string();
+
+        auto &analytics = AnalyticsLogger::instance();
+        if (!analytics.enabled())
+        {
+            sendHttpResponse(context->fd, 200, "application/json", R"({"status":"disabled"})");
+            return;
+        }
+
+        // Delivery retries reuse event_id; log each event once per week.
+        if (dragonfly_manager_)
+        {
+            const long long first = dragonfly_manager_->incr_with_ttl(
+                "analytics:event:" + event_id, 7 * 24 * 60 * 60);
+            if (first < 0)
+            {
+                sendErrorResponse(context->fd, 503, "Analytics unavailable");
+                return;
+            }
+            if (first > 1)
+            {
+                sendHttpResponse(context->fd, 200, "application/json",
+                                 R"({"status":"duplicate"})");
+                return;
+            }
+        }
+
+        const std::string user_agent = headerValue(context->headers, "user-agent");
+        const std::string client_id = headerValue(context->headers, "x-client-id");
+        const std::string user_id =
+            AnalyticsLogger::anonymousUserId(client_id, context->client_ip, user_agent);
+
+        analytics.logProductEvent(user_id, session_id, event_id, event_name, props, client_ts);
+        sendHttpResponse(context->fd, 200, "application/json", R"({"status":"ok"})");
+    }
+    catch (const std::exception &e)
+    {
+        LOG_ERROR("Exception in handleAnalyticsEvent: {}", e.what());
         sendErrorResponse(context->fd, 500, "Internal server error");
     }
 }

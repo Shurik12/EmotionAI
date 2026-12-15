@@ -8,9 +8,12 @@
     "dev:mobile": "vite --mode mobile --config vite.mobile.config.js",
     "build": "vite build",
     "build:mobile": "vite build --mode mobile --config vite.mobile.config.js",
+    "test:practices": "node --test src/practices/utils/*.test.js src/practices/store/*.test.js",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router-dom": "^6.20.0"

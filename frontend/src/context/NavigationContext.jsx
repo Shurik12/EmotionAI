@@ -35,6 +35,7 @@ export const NavigationProvider = ({ children }) => {
       features: 'Razuma | Features',
       detector: 'Razuma | Demo',
       focus: 'Razuma | Focus',
+      practices: 'Razuma | Practices',
       checkout: 'Razuma | Checkout',
       privacy: 'Razuma | Privacy',
       contact: 'Razuma | Contact',

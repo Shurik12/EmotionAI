@@ -356,6 +356,53 @@ cd mobile && npx cap open android    # or `cap open ios` (macOS)
   positioning (never diagnosis), Apple review notes and the Play data-safety answers. The
   Privacy tab shows the matching in-app disclaimer (`mobile.wellnessNote`).
 
+### Practices pilot (`frontend/src/practices/`)
+
+The B2C "практики" module is a fourth mobile tab (`practices`), deliberately isolated from
+the landing, Compass and Detector/Focus screens. It is local-first for the pilot:
+
+- **Storage:** `practiceStore.js` writes `razuma_practices_v1` (attempts, favorites, recording
+  notes) and `razuma_practice_active_v1` (resumable in-flight attempt) to `localStorage`. The
+  active record has `phase: 'player' | 'result'`, so a tab switch on the rating screen restores
+  the result instead of losing it. On load, any `in_progress` attempt without a live active
+  record is closed as interrupted. Practice/recording data is device-local; no backend route
+  or account is involved. `wipePracticeData()` is the single entry point for the global "delete
+  profile" action in `MobileApp`.
+- **Catalog:** `catalog.v1.json` ships in the bundle (11 demo practices, RU/EN, versions,
+  `published`, steps whose durations must sum to `durationSec`). `utils/catalog.js` validates
+  this in dev; attempts store a title/version snapshot so unpublished practices stay readable
+  in history while `published: false` excludes them from new recommendations.
+- **Flow:** home → goal/time/sound picker → card → player → result → history/weekly review.
+  `PlayerScreen` pauses on `visibilitychange`, requests a screen wake lock for long practices,
+  saves every 5 s and on unmount, and restores a paused attempt after a tab switch or WebView
+  restart. The player records `elapsedSec`; the result is saved even when the rating is
+  skipped. The history screen groups the week by practice, filters attempts by a selected
+  practice, and allows editing an answer. Android hardware Back is handled through
+  `useHardwareBack` / `@capacitor/app` (in `frontend` and `mobile` dependencies).
+- **Recording (F02):** `RecordFlow` owns intro → capture → note. `useRecorder` wraps
+  `getUserMedia` + `MediaRecorder` (max 90 s, voice or video circle), previews the blob, and
+  stops all tracks on stop/cancel/unmount. The original blob is **not persisted**; `addNote`
+  stores only `{format, durationSec, text, analysis, correctedState}`. History has a
+  «Записи» section with delete. Android declares `RECORD_AUDIO` and
+  `android.hardware.microphone`; iOS already had camera/microphone usage strings. Permission
+  denial offers "try voice" and quick-pick. F09 analysis is still a null placeholder.
+- **Analytics (ТЗ §7):** `utils/analytics.js` queues allowlisted code/number/boolean events in
+  `localStorage` and flushes them with a stable `event_id`; `MobileApp` injects the API transport
+  and calls `trackAppOpen()` once per launch (`first_open` / `app_open`). The C++ route
+  `POST /api/analytics/event` validates the event allowlist, strips every non-allowlisted prop
+  (no story text/media/transcript), dedupes `event_id` in Dragonfly for 7 days and writes a
+  `source:"client"` record via `AnalyticsLogger::logProductEvent`. Transient failures
+  (network/5xx/429) stay queued; other 4xx responses are dropped. The endpoint must be deployed
+  before events reach the live API.
+- **Theme:** all styles are scoped to `.practices-root`; the fixed shell chrome is only
+  recoloured while the tab is active (`.mobile-shell--practices`). Keep new screens inside
+  `practices/` rather than adding landing CSS.
+- **Tests:** `cd frontend && npm run test:practices` runs the pure logic and store tests with
+  `node --test` (no extra dependency).
+- **Not implemented yet:** recording analysis (F09), server-side history and remote catalog
+  publishing. `scripts/analytics_report.py` still targets the contest/Focus metrics, not yet
+  the ТЗ §7 product report.
+
 ## Code conventions
 
 The codebase is **inconsistent** — match the file you are editing rather than imposing one style.
