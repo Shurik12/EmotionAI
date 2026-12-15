@@ -6,9 +6,19 @@ import { useLanguage } from '../hooks/useLanguage';
 import { Detector } from '../components/Detector';
 import { Focus } from '../components/Focus';
 import { Privacy } from '../components/Privacy';
+import { PracticesApp } from '../practices/PracticesApp';
+import { wipePracticeData } from '../practices/store/practiceStore';
+import { configureAnalytics, trackAppOpen } from '../practices/utils/analytics';
 import { apiClient } from '../api/client';
 import '../styles/global.css';
 import './mobile.css';
+
+configureAnalytics((event) =>
+  apiClient.request('/analytics/event', {
+    method: 'POST',
+    body: JSON.stringify(event),
+  }),
+);
 
 // The Capacitor shell renders only product screens — the marketing landing is
 // intentionally not shipped inside the app. Tabs piggyback on the existing
@@ -17,7 +27,8 @@ import './mobile.css';
 const TABS = [
   { page: 'detector', labelKey: 'nav.demo' },
   { page: 'focus', labelKey: 'nav.focus' },
-  { page: 'privacy', labelKey: 'nav.privacy' },
+  { page: 'practices', labelKey: 'practices.navLabel' },
+  { page: 'privacy', labelKey: 'mobile.privacyTab' },
 ];
 
 const PAGES = TABS.map((tab) => tab.page);
@@ -34,6 +45,13 @@ const ICONS = {
     <>
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="3.4" />
+    </>
+  ),
+  practices: (
+    <>
+      <path d="M12 20c0-4.5 2.7-7.6 7-7.6-.8 4.5-3.6 7.6-7 7.6z" />
+      <path d="M12 20c0-4.5-2.7-7.6-7-7.6.8 4.5 3.6 7.6 7 7.6z" />
+      <path d="M12 20V9" />
     </>
   ),
   privacy: (
@@ -65,6 +83,11 @@ const Shell = () => {
 
   const page = PAGES.includes(currentPage) ? currentPage : 'detector';
 
+  // Product analytics: once per app launch, independent of tab remounts.
+  useEffect(() => {
+    trackAppOpen();
+  }, []);
+
   // Landing-only routes (home/features/contact/checkout) have no mobile screen;
   // fold them into the detector tab.
   useEffect(() => {
@@ -83,11 +106,15 @@ const Shell = () => {
       setDeleteState('done');
     } catch {
       setDeleteState('error');
+    } finally {
+      // Practice history is device-local, so the profile deletion action must
+      // clear it too — otherwise "delete my data" would leave attempts behind.
+      wipePracticeData();
     }
   };
 
   return (
-    <div className="mobile-shell">
+    <div className={`mobile-shell${page === 'practices' ? ' mobile-shell--practices' : ''}`}>
       <header className="mobile-appbar">
         <span className="mobile-appbar-title">Razuma</span>
         <div className="mobile-lang" role="group" aria-label="Language">
@@ -113,6 +140,7 @@ const Shell = () => {
       <main className="app mobile-content" key={page}>
         {page === 'detector' && <Detector />}
         {page === 'focus' && <Focus />}
+        {page === 'practices' && <PracticesApp />}
         {page === 'privacy' && (
           <>
             <p className="mobile-wellness-note">{t('mobile.wellnessNote')}</p>

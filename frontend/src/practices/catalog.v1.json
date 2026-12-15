@@ -1,0 +1,492 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-10",
+  "resultQuestions": {
+    "calm": {
+      "ru": "Стало спокойнее?",
+      "en": "Do you feel calmer?"
+    },
+    "focus": {
+      "ru": "Удалось сосредоточиться?",
+      "en": "Did you manage to focus?"
+    },
+    "switch": {
+      "ru": "Удалось переключиться?",
+      "en": "Did you manage to switch?"
+    }
+  },
+  "practices": [
+    {
+      "id": "foot-support",
+      "version": 1,
+      "title": {
+        "ru": "Опора стоп",
+        "en": "Foot support"
+      },
+      "summary": {
+        "ru": "Короткая практика на ощущение опоры и спокойный выдох.",
+        "en": "A short practice for a sense of support and a calm exhale."
+      },
+      "goals": ["calm"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 10,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 30,
+          "text": {
+            "ru": "Сядьте удобно. Поставьте обе стопы на пол.",
+            "en": "Sit comfortably. Place both feet on the floor."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Заметьте, где стопы касаются пола: пятки, подушечки, внешний край.",
+            "en": "Notice where your feet meet the floor: heels, balls, outer edges."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Мягко перенесите внимание на дыхание и позвольте плечам опуститься.",
+            "en": "Gently bring attention to your breath and let your shoulders drop."
+          }
+        }
+      ]
+    },
+    {
+      "id": "warm-exhale",
+      "version": 1,
+      "title": {
+        "ru": "Тёплый выдох",
+        "en": "Warm exhale"
+      },
+      "summary": {
+        "ru": "Удлините выдох без усилия и посчитайте, как меняется состояние.",
+        "en": "Lengthen your exhale without forcing and notice how your state changes."
+      },
+      "goals": ["calm"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 20,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Сделайте спокойный вдох через нос.",
+            "en": "Take a calm breath in through your nose."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Выдохните чуть длиннее вдоха, без усилия.",
+            "en": "Exhale a little longer than you inhale, without forcing."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Повторите в своём темпе. Считайте только выдохи.",
+            "en": "Repeat at your own pace. Count only the exhales."
+          }
+        }
+      ]
+    },
+    {
+      "id": "breath-46",
+      "version": 1,
+      "title": {
+        "ru": "Дыхание 4–6",
+        "en": "4–6 breathing"
+      },
+      "summary": {
+        "ru": "Вдох на четыре счёта, выдох на шесть. Без напряжения.",
+        "en": "Inhale for four counts, exhale for six. Without strain."
+      },
+      "goals": ["calm"],
+      "durationSec": 180,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 30,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 30,
+          "text": {
+            "ru": "Устройтесь так, чтобы спина имела опору.",
+            "en": "Settle so that your back is supported."
+          }
+        },
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Вдох на четыре счёта, выдох на шесть. Дышите без напряжения.",
+            "en": "Inhale for four counts, exhale for six. Keep it effortless."
+          }
+        },
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Если удобно, продолжайте. Если нет — вернитесь к обычному дыханию.",
+            "en": "Continue if comfortable. If not, return to your natural breath."
+          }
+        },
+        {
+          "durationSec": 30,
+          "text": {
+            "ru": "Отметьте, что изменилось в теле.",
+            "en": "Notice what has changed in your body."
+          }
+        }
+      ]
+    },
+    {
+      "id": "body-scan",
+      "version": 1,
+      "title": {
+        "ru": "Мягкое сканирование",
+        "en": "Gentle body scan"
+      },
+      "summary": {
+        "ru": "Пройдите вниманием по телу от стоп до лица.",
+        "en": "Move your attention through the body from feet to face."
+      },
+      "goals": ["calm"],
+      "durationSec": 300,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 40,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Начните с кончиков пальцев ног.",
+            "en": "Begin with your toes."
+          }
+        },
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Медленно пройдите вниманием до коленей.",
+            "en": "Slowly move your attention up to your knees."
+          }
+        },
+        {
+          "durationSec": 90,
+          "text": {
+            "ru": "Затем до плеч и лица.",
+            "en": "Then up to your shoulders and face."
+          }
+        },
+        {
+          "durationSec": 90,
+          "text": {
+            "ru": "Заметьте, где тело уже расслаблено.",
+            "en": "Notice where the body is already relaxed."
+          }
+        }
+      ]
+    },
+    {
+      "id": "one-object",
+      "version": 1,
+      "title": {
+        "ru": "Один объект",
+        "en": "One object"
+      },
+      "summary": {
+        "ru": "Верните внимание на один предмет и удержите его.",
+        "en": "Bring your attention back to one object and keep it there."
+      },
+      "goals": ["focus"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 10,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 30,
+          "text": {
+            "ru": "Выберите один предмет перед собой.",
+            "en": "Choose one object in front of you."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Смотрите на него и называйте про себя только то, что видите.",
+            "en": "Look at it and silently name only what you see."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Если внимание ушло, спокойно вернитесь к предмету.",
+            "en": "If attention wanders, gently return to the object."
+          }
+        }
+      ]
+    },
+    {
+      "id": "focus-anchor",
+      "version": 1,
+      "title": {
+        "ru": "Якорь задачи",
+        "en": "Task anchor"
+      },
+      "summary": {
+        "ru": "Назовите задачу и первый шаг, с которого начнёте.",
+        "en": "Name the task and the first step you will take."
+      },
+      "goals": ["focus"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 20,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Назовите одну задачу, которую хотите продвинуть.",
+            "en": "Name one task you want to move forward."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Сформулируйте первый маленький шаг.",
+            "en": "Formulate the first small step."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Начните с него настолько, насколько готовы.",
+            "en": "Start with it as far as you are ready."
+          }
+        }
+      ]
+    },
+    {
+      "id": "one-small-step",
+      "version": 1,
+      "title": {
+        "ru": "Один небольшой шаг",
+        "en": "One small step"
+      },
+      "summary": {
+        "ru": "Разбейте задачу на шаги не больше пяти минут.",
+        "en": "Break the task into steps of five minutes or less."
+      },
+      "goals": ["focus"],
+      "durationSec": 300,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 30,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Запишите задачу одной фразой.",
+            "en": "Write the task in one sentence."
+          }
+        },
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Разбейте её на шаги не больше пяти минут.",
+            "en": "Break it into steps of five minutes or less."
+          }
+        },
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Сделайте первый шаг прямо сейчас.",
+            "en": "Take the first step right now."
+          }
+        }
+      ]
+    },
+    {
+      "id": "deep-work",
+      "version": 1,
+      "title": {
+        "ru": "Глубокий отрезок",
+        "en": "Deep work block"
+      },
+      "summary": {
+        "ru": "Десять минут на одну задачу без переключений.",
+        "en": "Ten minutes on one task without switching."
+      },
+      "goals": ["focus"],
+      "durationSec": 600,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 40,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Уберите всё, что отвлекает, кроме текущей задачи.",
+            "en": "Remove everything distracting except the current task."
+          }
+        },
+        {
+          "durationSec": 180,
+          "text": {
+            "ru": "Работайте над одним шагом, не переключаясь.",
+            "en": "Work on one step without switching."
+          }
+        },
+        {
+          "durationSec": 180,
+          "text": {
+            "ru": "Если отвлеклись, отметьте и вернитесь.",
+            "en": "If you get distracted, notice it and return."
+          }
+        },
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Сделайте короткую паузу и отметьте результат.",
+            "en": "Take a short pause and note the result."
+          }
+        }
+      ]
+    },
+    {
+      "id": "return-to-moment",
+      "version": 1,
+      "title": {
+        "ru": "Вернуться в момент",
+        "en": "Return to the moment"
+      },
+      "summary": {
+        "ru": "Найдите три оттенка синего — взгляд вернётся в комнату.",
+        "en": "Find three shades of blue — your gaze returns to the room."
+      },
+      "goals": ["switch", "calm"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 10,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 30,
+          "text": {
+            "ru": "Найдите глазами три оттенка синего вокруг.",
+            "en": "Find three shades of blue around you."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Назовите про себя каждый оттенок.",
+            "en": "Silently name each shade."
+          }
+        },
+        {
+          "durationSec": 45,
+          "text": {
+            "ru": "Заметьте, что ещё находится в комнате.",
+            "en": "Notice what else is in the room."
+          }
+        }
+      ]
+    },
+    {
+      "id": "change-channel",
+      "version": 1,
+      "title": {
+        "ru": "Сменить канал",
+        "en": "Change the channel"
+      },
+      "summary": {
+        "ru": "Переключите внимание со звуков на предметы.",
+        "en": "Shift attention from sounds to objects."
+      },
+      "goals": ["switch"],
+      "durationSec": 120,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 20,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Опишите про себя три звука, которые слышите.",
+            "en": "Silently describe three sounds you hear."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Затем три предмета, которые видите.",
+            "en": "Then three objects you see."
+          }
+        },
+        {
+          "durationSec": 40,
+          "text": {
+            "ru": "Заметьте, как внимание переключилось.",
+            "en": "Notice how your attention shifted."
+          }
+        }
+      ]
+    },
+    {
+      "id": "paper-landscape",
+      "version": 1,
+      "title": {
+        "ru": "Бумажный пейзаж",
+        "en": "Paper landscape"
+      },
+      "summary": {
+        "ru": "Пять минут спокойного взгляда без цели и оценки.",
+        "en": "Five minutes of calm gazing without a goal or judgement."
+      },
+      "goals": ["switch"],
+      "durationSec": 300,
+      "format": "text",
+      "requiresSound": false,
+      "editorialOrder": 30,
+      "published": true,
+      "steps": [
+        {
+          "durationSec": 60,
+          "text": {
+            "ru": "Посмотрите на лист бумаги или экран без цели.",
+            "en": "Look at a sheet of paper or a screen without a goal."
+          }
+        },
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Заметьте края, тени и пустое пространство.",
+            "en": "Notice edges, shadows and empty space."
+          }
+        },
+        {
+          "durationSec": 120,
+          "text": {
+            "ru": "Дайте глазам отдохнуть, не оценивая.",
+            "en": "Let your eyes rest without judging."
+          }
+        }
+      ]
+    }
+  ]
+}

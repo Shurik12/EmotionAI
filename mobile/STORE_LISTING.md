@@ -118,6 +118,7 @@ If the backend sets `security.api_token`, include a demo token in this field
 | Does the app collect or share user data? | Yes — collect, no sharing with third parties |
 | Photos and videos | Collected when the user uploads a file for analysis; optional; not shared |
 | Audio files | Same as above |
+| Practice recordings (voice/video circle) | Previewed on the device and **not stored**; only format, duration and the optional text are kept locally |
 | Health and fitness (emotion/wellness signals) | Collected as derived analysis results; optional; not shared |
 | App activity (in-app actions) | Collected for anonymised product analytics; not shared |
 | Device or other IDs | Anonymous random client id (`X-Client-Id`, hashed server-side); not shared |
@@ -132,11 +133,11 @@ Declare the app as **not a medical device**.
 
 | Platform | Permission | Justification |
 |---|---|---|
-| Android | `CAMERA` | Focus screen emotion capture (user-initiated) |
-| Android | `RECORD_AUDIO` | Optional audio analysis / native picker |
+| Android | `CAMERA` | Focus emotion capture and the user-initiated video circle in the practices tab |
+| Android | `RECORD_AUDIO` | User-initiated voice/video recording in the practices tab; preview only, original not stored |
 | Android | `MODIFY_AUDIO_SETTINGS` | Part of the WebView audio-capture path |
-| iOS | `NSCameraUsageDescription` | Focus screen emotion capture |
-| iOS | `NSMicrophoneUsageDescription` | Optional audio recording |
+| iOS | `NSCameraUsageDescription` | Focus emotion capture and the user-initiated video circle |
+| iOS | `NSMicrophoneUsageDescription` | User-initiated voice recording in the practices tab; preview only |
 | iOS | `NSPhotoLibraryUsageDescription` | Choosing an image/video to analyse |
 | iOS | `NSPhotoLibraryAddUsageDescription` | Saving a result (optional) |
 

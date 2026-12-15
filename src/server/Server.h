@@ -162,6 +162,11 @@ private:
     void handleServeResult(const std::shared_ptr<ClientContext> &context);
     void handleStorageInfo(const std::shared_ptr<ClientContext> &context);
     void handleHealthCheck(const std::shared_ptr<ClientContext> &context);
+
+    // Client-side product analytics event (practices pilot): POST /api/analytics/event.
+    // Accepts only allowlisted event codes and sanitized code/number props; no
+    // free text, media or transcripts. Deduped by event_id in Dragonfly.
+    void handleAnalyticsEvent(const std::shared_ptr<ClientContext> &context, const std::string &body);
     void handleServeStatic(const std::shared_ptr<ClientContext> &context);
     void handleServeCompass(const std::shared_ptr<ClientContext> &context);
     void handleServeReactFile(const std::shared_ptr<ClientContext> &context);
