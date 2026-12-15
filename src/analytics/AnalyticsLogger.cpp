@@ -157,14 +157,15 @@ std::string AnalyticsLogger::nowIso8601Utc()
                        static_cast<int>(ms.count()));
 }
 
-void AnalyticsLogger::writeLine(const nlohmann::json &record)
+bool AnalyticsLogger::writeLine(const nlohmann::json &record)
 {
     std::lock_guard<std::mutex> lock(mutex_);
     if (!enabled_ || !out_.is_open())
-        return;
+        return false;
 
     out_ << record.dump() << '\n';
     out_.flush();
+    return out_.good();
 }
 
 void AnalyticsLogger::logRequest(const std::string &user_id,
@@ -207,7 +208,7 @@ void AnalyticsLogger::logRequest(const std::string &user_id,
     writeLine(record);
 }
 
-void AnalyticsLogger::logProductEvent(const std::string &user_id,
+bool AnalyticsLogger::logProductEvent(const std::string &user_id,
                                       const std::string &session_id,
                                       const std::string &event_id,
                                       const std::string &event_name,
@@ -215,7 +216,7 @@ void AnalyticsLogger::logProductEvent(const std::string &user_id,
                                       const std::string &client_ts)
 {
     if (!enabled_)
-        return;
+        return false;
 
     nlohmann::json record = {
         {"ts", nowIso8601Utc()},
@@ -228,7 +229,7 @@ void AnalyticsLogger::logProductEvent(const std::string &user_id,
         {"props", props},
     };
 
-    writeLine(record);
+    return writeLine(record);
 }
 
 void AnalyticsLogger::logLlmCall(const std::string &user_id,

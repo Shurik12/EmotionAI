@@ -121,8 +121,11 @@ export const ResultScreen = ({
         <span>{t('practices.result.note')}</span>
         <textarea
           value={note}
-          onChange={(event) => setNote(event.target.value)}
-          onBlur={() => onNoteChange?.(note)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setNote(next);
+            onNoteChange?.(next);
+          }}
           placeholder={t('practices.result.notePlaceholder')}
           rows={3}
           maxLength={500}

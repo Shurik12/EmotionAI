@@ -171,7 +171,7 @@ test('wipePracticeData clears attempts, favorites and the active session', () =>
   saveState(completeAttempt(state, attempt.id, { answer: 'yes', elapsedSec: 120 }));
   saveActiveSession({ phase: 'result', attemptId: attempt.id, practiceId: 'p1' });
 
-  wipePracticeData();
+  assert.equal(wipePracticeData(), true);
   assert.deepEqual(loadState().attempts, []);
   assert.equal(loadActiveSession(), null);
 });

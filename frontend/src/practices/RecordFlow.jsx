@@ -6,7 +6,7 @@ import { RecordNoteScreen } from './screens/RecordNoteScreen';
 // Internal state machine for F02: intro -> capture -> note. The original blob
 // stays inside RecordCaptureScreen and is discarded when capture completes;
 // `onSaveNote` receives only format/duration/text.
-export const RecordFlow = ({ t, onClose, onQuickPick, onSaveNote }) => {
+export const RecordFlow = ({ t, onClose, onQuickPick, onSaveNote, onDirtyChange }) => {
   const [stage, setStage] = useState('intro');
   const [format, setFormat] = useState('voice');
   const [capture, setCapture] = useState(null);
@@ -42,6 +42,7 @@ export const RecordFlow = ({ t, onClose, onQuickPick, onSaveNote }) => {
         onComplete={completeCapture}
         onTryVoice={() => selectFormat('voice')}
         onQuickPick={onQuickPick}
+        onDirtyChange={onDirtyChange}
       />
     );
   }
@@ -54,6 +55,7 @@ export const RecordFlow = ({ t, onClose, onQuickPick, onSaveNote }) => {
         durationSec={capture?.durationSec || 0}
         onBack={onClose}
         onSave={saveNote}
+        onDirtyChange={onDirtyChange}
       />
     );
   }

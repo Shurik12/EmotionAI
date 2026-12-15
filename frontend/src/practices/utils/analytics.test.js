@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildEvent,
+  clearAnalyticsData,
   configureAnalytics,
   flushAnalytics,
   isAllowedEvent,
@@ -105,4 +106,33 @@ test('flush keeps an event appended while another request is in flight', async (
   assert.deepEqual(sent, ['app_open', 'entry_selected']);
   assert.equal(globalThis.window.localStorage.getItem('razuma_practices_events_v1'), '[]');
   configureAnalytics(null);
+});
+
+test('clearAnalyticsData removes the queue, first-open marker and session id', () => {
+  const makeStorage = () => {
+    const data = new Map();
+    return {
+      getItem: (key) => (data.has(key) ? data.get(key) : null),
+      setItem: (key, value) => data.set(key, String(value)),
+      removeItem: (key) => data.delete(key),
+      keys: () => [...data.keys()],
+    };
+  };
+  const local = makeStorage();
+  const session = makeStorage();
+  globalThis.window = {
+    localStorage: local,
+    sessionStorage: session,
+    addEventListener: () => {},
+  };
+
+  local.setItem('razuma_practices_first_open_v1', '1');
+  session.setItem('razuma_practices_session_id_v1', 'sess-1');
+  track('app_open');
+  assert.ok(local.getItem('razuma_practices_events_v1'));
+
+  clearAnalyticsData();
+  assert.equal(local.getItem('razuma_practices_events_v1'), null);
+  assert.equal(local.getItem('razuma_practices_first_open_v1'), null);
+  assert.equal(session.getItem('razuma_practices_session_id_v1'), null);
 });

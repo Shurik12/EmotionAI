@@ -49,6 +49,9 @@ const errorKeyFor = (error) => {
   }
 };
 
+const elapsedSince = (startedAt, max) =>
+  startedAt ? Math.min(max, Math.max(1, Math.round((Date.now() - startedAt) / 1000))) : 0;
+
 // Small wrapper around getUserMedia + MediaRecorder. The original blob never
 // leaves this hook: the caller gets a temporary object URL for the preview and
 // only the duration/format are kept in the note store.
@@ -69,24 +72,33 @@ export const useRecorder = ({
   const previewUrlRef = useRef(null);
   const timerRef = useRef(null);
   const sessionRef = useRef(0);
+  const startedAtRef = useRef(0);
   const maxRef = useRef(maxSeconds);
   maxRef.current = maxSeconds;
 
-  const clearPreviewUrl = useCallback(() => {
-    if (previewUrlRef.current) {
-      URL.revokeObjectURL(previewUrlRef.current);
-      previewUrlRef.current = null;
-    }
-    setPreviewUrl(null);
-  }, []);
-
-  const stopStream = useCallback(() => {
+  const stopStreamTracks = useCallback(() => {
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
-    setStream(null);
   }, []);
+
+  const stopStream = useCallback(() => {
+    stopStreamTracks();
+    setStream(null);
+  }, [stopStreamTracks]);
+
+  const revokePreviewUrl = useCallback(() => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+      previewUrlRef.current = null;
+    }
+  }, []);
+
+  const clearPreviewUrl = useCallback(() => {
+    revokePreviewUrl();
+    setPreviewUrl(null);
+  }, [revokePreviewUrl]);
 
   const stopTimer = useCallback(() => {
     if (timerRef.current) {
@@ -106,6 +118,7 @@ export const useRecorder = ({
     }
     recorderRef.current = null;
     chunksRef.current = [];
+    startedAtRef.current = 0;
     stopTimer();
     stopStream();
     clearPreviewUrl();
@@ -167,8 +180,8 @@ export const useRecorder = ({
   }, [stopTimer]);
 
   const start = useCallback(() => {
-    if (!streamRef.current || typeof window.MediaRecorder === 'undefined') return;
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') return;
+    if (!streamRef.current || typeof window.MediaRecorder === 'undefined') return false;
+    if (recorderRef.current && recorderRef.current.state !== 'inactive') return false;
 
     const session = (sessionRef.current += 1);
     clearPreviewUrl();
@@ -183,9 +196,13 @@ export const useRecorder = ({
         ? new window.MediaRecorder(streamRef.current, { mimeType })
         : new window.MediaRecorder(streamRef.current);
     } catch {
+      stopTimer();
+      stopStream();
+      recorderRef.current = null;
+      chunksRef.current = [];
       setErrorKey('practices.record.errorUnsupported');
       setPhase('error');
-      return;
+      return false;
     }
 
     recorderRef.current = recorder;
@@ -194,21 +211,37 @@ export const useRecorder = ({
     };
     recorder.onstop = () => {
       if (session !== sessionRef.current) return;
+      const elapsed = elapsedSince(startedAtRef.current, maxRef.current);
+      startedAtRef.current = 0;
       const type =
         recorder.mimeType ||
         mimeType ||
         (format === 'video' ? 'video/webm' : 'audio/webm');
       const blob = new Blob(chunksRef.current, { type });
       chunksRef.current = [];
+      stopTimer();
+      stopStream();
+      if (!blob.size) {
+        setErrorKey('practices.record.errorGeneric');
+        setPhase('error');
+        return;
+      }
       const url = URL.createObjectURL(blob);
       previewUrlRef.current = url;
+      setDuration(elapsed);
       setPreviewUrl(url);
       setPreviewType(type);
       setPhase('preview');
-      stopStream();
     };
     recorder.onerror = () => {
       if (session !== sessionRef.current) return;
+      // Invalidate this session before stopping: some WebViews fire `stop`
+      // right after `error`, and that must not overwrite the error with a
+      // partial preview.
+      sessionRef.current += 1;
+      startedAtRef.current = 0;
+      recorderRef.current = null;
+      chunksRef.current = [];
       setErrorKey('practices.record.errorGeneric');
       setPhase('error');
       stopTimer();
@@ -218,16 +251,27 @@ export const useRecorder = ({
     try {
       recorder.start(250);
     } catch {
+      stopTimer();
+      stopStream();
+      recorderRef.current = null;
+      chunksRef.current = [];
       setErrorKey('practices.record.errorGeneric');
       setPhase('error');
-      return;
+      return false;
     }
 
+    startedAtRef.current = Date.now();
     setPhase('recording');
     timerRef.current = window.setInterval(() => {
-      setDuration((value) => Math.min(maxRef.current, value + 1));
-    }, 1000);
-  }, [clearPreviewUrl, format, stopStream, stopTimer]);
+      setDuration(elapsedSince(startedAtRef.current, maxRef.current));
+    }, 500);
+    return true;
+  }, [
+    clearPreviewUrl,
+    format,
+    stopStream,
+    stopTimer,
+  ]);
 
   // Stop automatically at the cap; the recording remains available for preview.
   useEffect(() => {
@@ -240,6 +284,7 @@ export const useRecorder = ({
 
   const cancel = useCallback(() => {
     sessionRef.current += 1;
+    startedAtRef.current = 0;
     stopTimer();
     stopStream();
     clearPreviewUrl();
@@ -260,9 +305,11 @@ export const useRecorder = ({
   useEffect(
     () => () => {
       sessionRef.current += 1;
+      startedAtRef.current = 0;
       stopTimer();
-      stopStream();
-      clearPreviewUrl();
+      // Teardown must not call setState after unmount.
+      stopStreamTracks();
+      revokePreviewUrl();
       if (recorderRef.current && recorderRef.current.state !== 'inactive') {
         try {
           recorderRef.current.stop();
@@ -270,8 +317,10 @@ export const useRecorder = ({
           // Already stopped.
         }
       }
+      recorderRef.current = null;
+      chunksRef.current = [];
     },
-    [clearPreviewUrl, stopStream, stopTimer],
+    [revokePreviewUrl, stopStreamTracks, stopTimer],
   );
 
   return {

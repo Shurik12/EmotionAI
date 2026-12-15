@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { PracticesHeader } from '../components/PracticesHeader';
 import { useHardwareBack } from '../useHardwareBack';
 
@@ -7,9 +7,14 @@ const formatClock = (seconds) => {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 };
 
-export const RecordNoteScreen = ({ t, format, durationSec, onBack, onSave }) => {
+export const RecordNoteScreen = ({ t, format, durationSec, onBack, onSave, onDirtyChange }) => {
   const [text, setText] = useState('');
   const savingRef = useRef(false);
+
+  useEffect(() => {
+    onDirtyChange?.({ format });
+    return () => onDirtyChange?.(null);
+  }, [format, onDirtyChange]);
   const formatLabel =
     format === 'video' ? t('practices.record.video') : t('practices.record.voice');
 

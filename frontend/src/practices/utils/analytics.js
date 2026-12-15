@@ -8,6 +8,8 @@ const QUEUE_KEY = 'razuma_practices_events_v1';
 const FIRST_OPEN_KEY = 'razuma_practices_first_open_v1';
 const SESSION_KEY = 'razuma_practices_session_id_v1';
 const MAX_QUEUE = 200;
+const FLUSH_TIMEOUT_MS = 15000;
+const RETRY_DELAY_MS = 15000;
 
 export const ALLOWED_EVENTS = new Set([
   'first_open',
@@ -47,6 +49,8 @@ const PRACTICE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 let memorySessionId = null;
 let flushing = false;
 let flushTimer = null;
+let pendingFlush = false;
+let flushEpoch = 0;
 let appOpenTracked = false;
 let transport = null;
 
@@ -158,25 +162,69 @@ const enqueue = (event) => {
   writeQueue(queue);
 };
 
+const withTimeout = (promise, ms = FLUSH_TIMEOUT_MS) =>
+  new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      const error = new Error('analytics_timeout');
+      error.status = 0;
+      reject(error);
+    }, ms);
+
+    Promise.resolve(promise).then(
+      (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        reject(error);
+      },
+    );
+  });
+
 export const flushAnalytics = async () => {
-  if (flushing || !transport) return;
+  if (flushing) {
+    pendingFlush = true;
+    return;
+  }
+  if (!transport) return;
+
   flushing = true;
+  const runEpoch = flushEpoch;
+  let transientFailure = false;
 
   try {
     while (true) {
+      if (runEpoch !== flushEpoch) break;
       const queue = readQueue();
       if (queue.length === 0) break;
       const event = queue[0];
 
       try {
-        await transport(event);
+        await withTimeout(transport(event));
       } catch (error) {
         const status = Number(error?.status) || 0;
-        // 4xx (except rate limit) means this event will never be accepted:
-        // drop it instead of retrying forever. Network/5xx/429 stay queued.
-        const permanent = status >= 400 && status < 500 && status !== 429;
-        if (!permanent) break;
+        // Permanent 4xx means this event will never be accepted: drop it.
+        // Keep network/5xx/429/401/404/408 queued for a later retry (401/404
+        // can mean the mobile build is ahead of the backend deployment).
+        const permanent =
+          status >= 400 &&
+          status < 500 &&
+          ![401, 404, 408, 429].includes(status);
+        if (!permanent) {
+          transientFailure = true;
+          break;
+        }
       }
+
+      if (runEpoch !== flushEpoch) break;
 
       // Re-read the queue before removing: a new event may have been appended
       // while the request was in flight, and must not be overwritten.
@@ -187,15 +235,54 @@ export const flushAnalytics = async () => {
     }
   } finally {
     flushing = false;
+    if (runEpoch === flushEpoch) {
+      if (transientFailure) {
+        scheduleFlush(RETRY_DELAY_MS);
+      } else if (pendingFlush) {
+        pendingFlush = false;
+        scheduleFlush(0);
+      }
+    } else if (pendingFlush) {
+      pendingFlush = false;
+      scheduleFlush(0);
+    } else {
+      pendingFlush = false;
+    }
   }
 };
 
-const scheduleFlush = () => {
-  if (flushTimer) return;
+const scheduleFlush = (delay = 0) => {
+  if (flushTimer) {
+    if (delay === 0) clearTimeout(flushTimer);
+    else return;
+  }
   flushTimer = setTimeout(() => {
     flushTimer = null;
     flushAnalytics();
-  }, 0);
+  }, delay);
+};
+
+// Deletion ("Delete profile and identity") removes the local analytics queue,
+// session and first-open marker too, and invalidates any in-flight flush so a
+// late response cannot write the old queue back.
+export const clearAnalyticsData = () => {
+  flushEpoch += 1;
+  pendingFlush = false;
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  memorySessionId = null;
+  appOpenTracked = false;
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(QUEUE_KEY);
+      window.localStorage.removeItem(FIRST_OPEN_KEY);
+      window.sessionStorage.removeItem(SESSION_KEY);
+    }
+  } catch {
+    // Storage unavailable: module state is still reset.
+  }
 };
 
 export const track = (eventName, props = {}) => {

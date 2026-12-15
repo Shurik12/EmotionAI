@@ -22,6 +22,7 @@ import {
   toggleFavorite,
   updateAttemptAnswer,
   updateAttemptNote,
+  wipePracticeData,
 } from './store/practiceStore';
 import { HomeScreen } from './screens/HomeScreen';
 import { PickerScreen } from './screens/PickerScreen';
@@ -94,7 +95,7 @@ const restoreInitial = () => {
   };
 };
 
-export const PracticesApp = () => {
+export const PracticesApp = ({ onDirtyChange }) => {
   const { t, language } = useLanguage();
   const { navigateTo } = useNavigation();
 
@@ -115,6 +116,7 @@ export const PracticesApp = () => {
   const [settingsReturn, setSettingsReturn] = useState('home');
   const [storageError, setStorageError] = useState(false);
   const startLockRef = useRef(false);
+  const favoriteLockRef = useRef(false);
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -140,7 +142,7 @@ export const PracticesApp = () => {
   const startPractice = (nextPractice, goal, source = 'quick') => {
     // A double tap on the card would otherwise build two attempts from the same
     // store snapshot and silently drop one of them.
-    if (!nextPractice?.published || startLockRef.current) return;
+    if (!nextPractice?.published || startLockRef.current) return false;
     startLockRef.current = true;
     window.setTimeout(() => {
       startLockRef.current = false;
@@ -173,6 +175,7 @@ export const PracticesApp = () => {
       spent: 0,
       running: true,
     });
+    return true;
   };
 
   const handleDraftChange = (next) => {
@@ -306,9 +309,10 @@ export const PracticesApp = () => {
   const handleRepeat = (nextPractice, sourceAttempt, source = 'history') => {
     if (!nextPractice?.published) return;
     const goal = sourceAttempt?.goal || nextPractice.goals?.[0] || draft.goal;
-    track('practice_repeated', { practice_id: nextPractice.id, source });
     setDraft((prev) => ({ ...prev, goal }));
-    startPractice(nextPractice, goal, 'repeat');
+    if (startPractice(nextPractice, goal, 'repeat')) {
+      track('practice_repeated', { practice_id: nextPractice.id, source });
+    }
   };
 
   const handleDelete = (attemptId) => {
@@ -332,7 +336,11 @@ export const PracticesApp = () => {
   };
 
   const handleResultFavorite = () => {
-    if (!practice) return;
+    if (!practice || favoriteLockRef.current) return;
+    favoriteLockRef.current = true;
+    window.setTimeout(() => {
+      favoriteLockRef.current = false;
+    }, 350);
     const wasFavorite = isFavorite(store, practice.id);
     setStore((prev) => toggleFavorite(prev, practice));
     if (!wasFavorite) {
@@ -351,10 +359,11 @@ export const PracticesApp = () => {
   };
 
   const handleClear = () => {
+    const removed = wipePracticeData();
     setStore((prev) => clearHistory(prev));
     clearActiveSession();
     track('history_cleared');
-    setCleared(true);
+    setCleared(removed);
   };
 
   const handleEntry = (entry, nextView) => {
@@ -376,11 +385,17 @@ export const PracticesApp = () => {
       case 'card':
         setView('picker');
         return true;
-      case 'result':
-        // Hardware Back leaves the rating screen like an explicit skip.
+      case 'result': {
+        // Hardware Back leaves the rating screen like an explicit skip; the
+        // answer/note were persisted as the user edited them.
+        const currentAttempt = store.attempts.find((item) => item.id === attempt?.id);
+        const answer = currentAttempt?.answer || null;
+        if (answer) track('result_answered', { answer });
+        else track('result_skipped');
         clearActiveSession();
         setView('history');
         return true;
+      }
       case 'history':
       case 'record':
         setView('home');
@@ -392,7 +407,7 @@ export const PracticesApp = () => {
         // Home: let Android exit the app.
         return false;
     }
-  }, [settingsReturn]);
+  }, [attempt, settingsReturn, store]);
 
   useHardwareBack(goBack, view !== 'player' && view !== 'record');
 
@@ -506,6 +521,7 @@ export const PracticesApp = () => {
           onClose={() => setView('home')}
           onQuickPick={() => setView('picker')}
           onSaveNote={handleSaveNote}
+          onDirtyChange={onDirtyChange}
         />
       );
       break;
