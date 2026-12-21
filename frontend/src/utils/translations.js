@@ -909,6 +909,11 @@ export const translations = {
     },
     practices: {
       navLabel: 'Практики',
+      tabs: {
+        today: 'Сегодня',
+        practices: 'Практики',
+        history: 'История',
+      },
       common: {
         back: 'Назад',
         cancel: 'Отмена',
@@ -991,6 +996,8 @@ export const translations = {
       history: {
         title: 'Что мне помогает',
         header: 'История',
+        featureHelped: '{helped} из {completed} раз стало легче',
+        featureNoAnswer: 'Практика без оценки',
         week: 'За неделю',
         completed: 'Выполнено',
         helped: 'Помогло',
@@ -1028,7 +1035,15 @@ export const translations = {
       },
       settings: {
         title: 'Настройки',
+        personalData: 'Личные данные',
+        myRecords: 'Мои записи',
+        myRecordsHint: 'Попытки, записи и избранное',
         storageTitle: 'Хранение записей',
+        deleteData: 'Удаление данных',
+        deleteDataHint: 'Идентификатор устройства, норма и история',
+        help: 'Помощь',
+        contactSupport: 'Связаться с поддержкой',
+        contactSupportHint: 'support@razuma.tech',
         storageText:
           'История практик хранится только на этом устройстве. Очистка удалит попытки, записи и избранное, но не затронет идентификатор устройства. История не переносится между устройствами и исчезнет при удалении приложения или данных.',
         counts: 'Попыток: {attempts} · Сохранённых: {favorites} · Записей: {notes}',
@@ -1045,7 +1060,7 @@ export const translations = {
       },
       record: {
         title: 'Рассказать, что произошло',
-        introTitle: 'Что произошло?',
+        introTitle: 'Ваша запись',
         introText:
           'Запишите голос или короткий видеокружок. Это ваша личная запись — можно оставить её или сразу выбрать практику.',
         privacyTitle: 'Что происходит с записью',
@@ -1980,6 +1995,11 @@ export const translations = {
     },
     practices: {
       navLabel: 'Practices',
+      tabs: {
+        today: 'Today',
+        practices: 'Practices',
+        history: 'History',
+      },
       common: {
         back: 'Back',
         cancel: 'Cancel',
@@ -2062,6 +2082,8 @@ export const translations = {
       history: {
         title: 'What helps me',
         header: 'History',
+        featureHelped: '{helped} of {completed} times felt easier',
+        featureNoAnswer: 'Practice without a rating',
         week: 'This week',
         completed: 'Completed',
         helped: 'Helped',
@@ -2099,7 +2121,15 @@ export const translations = {
       },
       settings: {
         title: 'Settings',
+        personalData: 'Personal data',
+        myRecords: 'My records',
+        myRecordsHint: 'Attempts, recordings and favorites',
         storageTitle: 'Record storage',
+        deleteData: 'Delete data',
+        deleteDataHint: 'Device identity, baseline and history',
+        help: 'Help',
+        contactSupport: 'Contact support',
+        contactSupportHint: 'support@razuma.tech',
         storageText:
           'Practice history is stored only on this device. Clearing removes attempts, recordings and favorites but keeps the device identity. History does not transfer between devices and is lost when the app or its data is deleted.',
         counts: 'Attempts: {attempts} · Saved: {favorites} · Recordings: {notes}',
@@ -2116,7 +2146,7 @@ export const translations = {
       },
       record: {
         title: 'Tell what happened',
-        introTitle: 'What happened?',
+        introTitle: 'Your recording',
         introText:
           'Record a voice note or a short video circle. It is your private record — keep it or go straight to a practice.',
         privacyTitle: 'What happens to the recording',

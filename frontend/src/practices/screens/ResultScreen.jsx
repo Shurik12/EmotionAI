@@ -132,27 +132,29 @@ export const ResultScreen = ({
         />
       </label>
 
-      <button
-        type="button"
-        className="practices-btn practices-btn--primary practices-result-done"
-        disabled={submitting}
-        onClick={() => finish(answer, 'history')}
-      >
-        {t('practices.result.done')}
-      </button>
+      <div className="practices-result-actions">
+        <button
+          type="button"
+          className="practices-btn practices-btn--primary practices-result-done"
+          disabled={submitting}
+          onClick={() => finish(answer, 'history')}
+        >
+          {t('practices.result.done')}
+        </button>
 
-      <button
-        type="button"
-        className="practices-skip"
-        disabled={submitting}
-        onClick={() => {
-          setAnswer(null);
-          onAnswerChange?.(null);
-          finish(null, 'history');
-        }}
-      >
-        {t('practices.result.skip')}
-      </button>
+        <button
+          type="button"
+          className="practices-skip"
+          disabled={submitting}
+          onClick={() => {
+            setAnswer(null);
+            onAnswerChange?.(null);
+            finish(null, 'history');
+          }}
+        >
+          {t('practices.result.skip')}
+        </button>
+      </div>
     </div>
   );
 };

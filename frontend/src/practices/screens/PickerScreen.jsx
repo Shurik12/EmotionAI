@@ -4,11 +4,11 @@ import { GoalGlyph } from '../components/GoalGlyph';
 import { GOALS, DURATION_OPTIONS } from '../utils/selection';
 
 export const PickerScreen = ({ t, draft, onChange, onBack, onSubmit, empty, showSound = true }) => (
-  <div className="practices-screen">
-    <PracticesHeader title={t('practices.goal.title')} onBack={onBack} t={t} />
+  <div className="practices-screen practices-picker-screen">
+    <PracticesHeader onBack={onBack} t={t} />
 
     <div className="practices-picker">
-      <p className="practices-kicker">{t('practices.goal.kicker')}</p>
+      <h1 className="practices-screen-title">{t('practices.goal.title')}</h1>
 
       <div className="practices-goal-list" role="group" aria-label={t('practices.goal.title')}>
         {GOALS.map((goal) => {
