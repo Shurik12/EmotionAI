@@ -32,6 +32,7 @@ import { ResultScreen } from './screens/ResultScreen';
 import { HistoryScreen } from './screens/HistoryScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { RecordFlow } from './RecordFlow';
+import { PracticesTabBar } from './components/PracticesTabBar';
 import { useHardwareBack } from './useHardwareBack';
 import './practices.css';
 
@@ -95,7 +96,20 @@ const restoreInitial = () => {
   };
 };
 
-export const PracticesApp = ({ onDirtyChange }) => {
+const THEME_BY_VIEW = {
+  home: 'water',
+  picker: 'shore',
+  card: 'water',
+  player: 'water',
+  result: 'shore',
+  history: 'warm',
+  settings: 'warm',
+  record: 'shore',
+};
+
+const TAB_VIEWS = new Set(['home', 'picker', 'history']);
+
+export const PracticesApp = ({ onDirtyChange, onThemeChange }) => {
   const { t, language } = useLanguage();
   const { navigateTo } = useNavigation();
 
@@ -119,6 +133,12 @@ export const PracticesApp = ({ onDirtyChange }) => {
   const favoriteLockRef = useRef(false);
   const viewRef = useRef(view);
   viewRef.current = view;
+  const theme = THEME_BY_VIEW[view] || 'shore';
+  const showTabs = TAB_VIEWS.has(view);
+
+  useEffect(() => {
+    onThemeChange?.(theme);
+  }, [theme, onThemeChange]);
 
   useEffect(() => {
     setStorageError(!saveState(store));
@@ -371,6 +391,12 @@ export const PracticesApp = ({ onDirtyChange }) => {
     setView(nextView);
   };
 
+  const handleTabChange = (target) => {
+    if (target === 'home') setView('home');
+    else if (target === 'picker') handleEntry('pick', 'picker');
+    else if (target === 'history') handleEntry('history', 'history');
+  };
+
   const openSettings = (from) => {
     setSettingsReturn(from);
     setCleared(false);
@@ -507,6 +533,7 @@ export const PracticesApp = ({ onDirtyChange }) => {
           t={t}
           store={store}
           onBack={() => setView(settingsReturn)}
+          onHistory={() => setView('history')}
           onClear={handleClear}
           onPrivacy={() => navigateTo('privacy')}
           cleared={cleared}
@@ -541,13 +568,20 @@ export const PracticesApp = ({ onDirtyChange }) => {
   }
 
   return (
-    <div className="practices-root">
+    <div
+      className={`practices-root practices-root--${view} practices-theme-${theme}${
+        showTabs ? ' practices-root--with-tabs' : ''
+      }`}
+    >
       {storageError && (
         <p className="practices-storage-error" role="status">
           {t('practices.common.storageError')}
         </p>
       )}
       {content}
+      {showTabs && (
+        <PracticesTabBar t={t} active={view} onChange={handleTabChange} />
+      )}
     </div>
   );
 };

@@ -185,7 +185,7 @@ export const PlayerScreen = ({
         >
           ←
         </button>
-        <span>{localize(practice.title, language)}</span>
+        <span className="practices-player-label">{t('practices.card.title')}</span>
         <span className="practices-player-counter">
           {t('practices.player.step', {
             current: currentIndex + 1,
@@ -194,47 +194,57 @@ export const PlayerScreen = ({
         </span>
       </header>
 
-      <div
-        className="practices-progress"
-        role="progressbar"
-        aria-label={t('practices.player.progress')}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(progress)}
-        aria-valuetext={`${formatTime(elapsed)} / ${formatTime(total)}`}
-      >
-        <span style={{ width: `${progress}%` }} />
-      </div>
-
-      <div className="practices-player-time">
-        <span>{formatTime(elapsed)}</span>
-        <span>{formatTime(total)}</span>
+      <div className="practices-player-title">
+        <h1>{localize(practice.title, language)}</h1>
       </div>
 
       <div className="practices-player-stage">
         <p className="practices-kicker">{t('practices.player.now')}</p>
-        <h1 aria-live="polite" aria-atomic="true">
+        <h2 className="practices-player-step" aria-live="polite" aria-atomic="true">
           {currentStep ? localize(currentStep.text, language) : ''}
-        </h1>
+        </h2>
       </div>
 
-      <div className="practices-player-controls">
+      <div className="practices-player-footer">
+        <div className="practices-player-time">
+          <span>{formatTime(elapsed)}</span>
+          <span>{formatTime(total)}</span>
+        </div>
+
+        <div
+          className="practices-progress"
+          role="progressbar"
+          aria-label={t('practices.player.progress')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
+          aria-valuetext={`${formatTime(elapsed)} / ${formatTime(total)}`}
+        >
+          <span style={{ width: `${progress}%` }} />
+        </div>
+
+        <div className="practices-player-controls">
+          <button
+            type="button"
+            className="practices-play-btn"
+            onClick={toggleRunning}
+            aria-label={running ? t('practices.player.pause') : t('practices.player.resume')}
+          >
+            {running ? <PauseGlyph /> : <PlayGlyph />}
+          </button>
+          <span>{running ? t('practices.player.pause') : t('practices.player.resume')}</span>
+        </div>
+
         <button
           type="button"
-          className="practices-play-btn"
-          onClick={toggleRunning}
-          aria-label={running ? t('practices.player.pause') : t('practices.player.resume')}
+          className="practices-btn practices-btn--ghost practices-player-next"
+          onClick={advanceStep}
         >
-          {running ? <PauseGlyph /> : <PlayGlyph />}
+          {currentIndex + 1 < steps.length
+            ? t('practices.player.next')
+            : t('practices.player.finish')}
         </button>
-        <span>{running ? t('practices.player.pause') : t('practices.player.resume')}</span>
       </div>
-
-      <button type="button" className="practices-btn practices-btn--ghost" onClick={advanceStep}>
-        {currentIndex + 1 < steps.length
-          ? t('practices.player.next')
-          : t('practices.player.finish')}
-      </button>
 
       {practice.audio && (
         <audio ref={audioRef} src={practice.audio} preload="none" loop />

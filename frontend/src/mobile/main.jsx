@@ -9,7 +9,7 @@ import { MobileApp } from './MobileApp';
 try {
   const { pathname } = window.location;
   if (pathname === '/' || pathname === '/index.html') {
-    window.history.replaceState(null, '', '/detector');
+    window.history.replaceState(null, '', '/practices');
   }
 } catch {
   // Non-fatal.

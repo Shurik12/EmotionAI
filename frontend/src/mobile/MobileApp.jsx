@@ -3,10 +3,9 @@ import { LanguageProvider } from '../context/LanguageContext';
 import { NavigationProvider } from '../context/NavigationContext';
 import { useNavigation } from '../hooks/useNavigation';
 import { useLanguage } from '../hooks/useLanguage';
-import { Detector } from '../components/Detector';
-import { Focus } from '../components/Focus';
 import { Privacy } from '../components/Privacy';
 import { PracticesApp } from '../practices/PracticesApp';
+import { useHardwareBack } from '../practices/useHardwareBack';
 import { wipePracticeData } from '../practices/store/practiceStore';
 import { clearAnalyticsData, configureAnalytics, trackAppOpen } from '../practices/utils/analytics';
 import { clearClientId } from '../utils/clientId';
@@ -21,84 +20,32 @@ configureAnalytics((event) =>
   }),
 );
 
-// The Capacitor shell renders only product screens — the marketing landing is
-// intentionally not shipped inside the app. Tabs piggyback on the existing
-// NavigationContext so every in-page `navigateTo('privacy')` (e.g. the consent
-// link in Detector) keeps working.
-const TABS = [
-  { page: 'detector', labelKey: 'nav.demo' },
-  { page: 'focus', labelKey: 'nav.focus' },
-  { page: 'practices', labelKey: 'practices.navLabel' },
-  { page: 'privacy', labelKey: 'mobile.privacyTab' },
-];
-
-const PAGES = TABS.map((tab) => tab.page);
-
-const ICONS = {
-  detector: (
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <circle cx="12" cy="10" r="2.2" />
-      <path d="M7.5 17c.9-2 2.6-3 4.5-3s3.6 1 4.5 3" />
-    </>
-  ),
-  focus: (
-    <>
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="3.4" />
-    </>
-  ),
-  practices: (
-    <>
-      <path d="M12 20c0-4.5 2.7-7.6 7-7.6-.8 4.5-3.6 7.6-7 7.6z" />
-      <path d="M12 20c0-4.5-2.7-7.6-7-7.6.8 4.5 3.6 7.6 7 7.6z" />
-      <path d="M12 20V9" />
-    </>
-  ),
-  privacy: (
-    <>
-      <path d="M12 3l7 3v6c0 4.2-2.9 7.4-7 9-4.1-1.6-7-4.8-7-9V6l7-3z" />
-      <path d="M9.5 12l1.8 1.8L14.8 10" />
-    </>
-  ),
-};
-
-const TabIcon = ({ page }) => (
-  <svg
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.6"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    {ICONS[page]}
-  </svg>
-);
+// The Capacitor shell renders only the Practices product. Its three sections
+// (Today / Practices / History) share one route and one internal tab bar, so
+// the removed Demo and Focus screens cannot be reached.
+const PAGES = ['practices', 'privacy'];
 
 const Shell = () => {
   const { currentPage, navigateTo } = useNavigation();
   const { t, language, setLanguage } = useLanguage();
   const [deleteState, setDeleteState] = useState('idle'); // idle | working | done | error
-  const [practicesDirty, setPracticesDirty] = useState(null);
+  const [theme, setTheme] = useState('water');
 
-  const page = PAGES.includes(currentPage) ? currentPage : 'detector';
+  const page = PAGES.includes(currentPage) ? currentPage : 'practices';
+  const shellTheme = page === 'practices' ? theme : 'paper';
 
-  // Product analytics: once per app launch, independent of tab remounts.
+  // Product analytics: once per app launch, independent of screen changes.
   useEffect(() => {
     trackAppOpen();
   }, []);
 
-  // Landing-only routes (home/features/contact/checkout) have no mobile screen;
-  // fold them into the detector tab.
+  // Landing/removed routes (home/features/contact/checkout, old /detector and
+  // /focus deep links) have no mobile screen; fold them into Practices.
   useEffect(() => {
-    if (!PAGES.includes(currentPage)) navigateTo('detector');
+    if (!PAGES.includes(currentPage)) navigateTo('practices');
   }, [currentPage, navigateTo]);
 
-  useEffect(() => {
-    if (page !== 'practices') setPracticesDirty(null);
-  }, [page]);
+  useHardwareBack(() => navigateTo('practices'), page === 'privacy');
 
   // Data deletion: revoking the device token also drops the saved baseline on
   // the server, so this is the app's "delete my data" action.
@@ -122,8 +69,9 @@ const Shell = () => {
   };
 
   return (
-    <div className={`mobile-shell${page === 'practices' ? ' mobile-shell--practices' : ''}`}>
+    <div className={`mobile-shell mobile-shell--practices mobile-theme-${shellTheme}`}>
       <header className="mobile-appbar">
+        <span className="mobile-appbar-side" aria-hidden="true" />
         <span className="mobile-appbar-title">Razuma</span>
         <div className="mobile-lang" role="group" aria-label="Language">
           <button
@@ -143,14 +91,21 @@ const Shell = () => {
         </div>
       </header>
 
-      {/* `key={page}` remounts the screen on tab switch, so a detector result
-          never leaks into a fresh analysis and leaving Focus stops the camera. */}
+      {/* `key={page}` remounts the screen on route change so no state leaks
+          between Practices and Privacy. */}
       <main className="app mobile-content" key={page}>
-        {page === 'detector' && <Detector />}
-        {page === 'focus' && <Focus />}
-        {page === 'practices' && <PracticesApp onDirtyChange={setPracticesDirty} />}
+        {page === 'practices' && <PracticesApp onThemeChange={setTheme} />}
         {page === 'privacy' && (
           <>
+            <div className="mobile-privacy-bar">
+              <button
+                type="button"
+                className="mobile-back"
+                onClick={() => navigateTo('practices')}
+              >
+                ← {t('practices.common.back')}
+              </button>
+            </div>
             <p className="mobile-wellness-note">{t('mobile.wellnessNote')}</p>
             <section className="mobile-data-actions">
               <h2>{t('mobile.dataTitle')}</h2>
@@ -175,34 +130,6 @@ const Shell = () => {
           </>
         )}
       </main>
-
-      <nav className="mobile-tabbar">
-        {TABS.map((tab) => {
-          const active = tab.page === page;
-          return (
-            <button
-              key={tab.page}
-              type="button"
-              className={`mobile-tab${active ? ' is-active' : ''}`}
-              aria-current={active ? 'page' : undefined}
-              onClick={() => {
-                if (active) return;
-                if (
-                  page === 'practices' &&
-                  practicesDirty &&
-                  !window.confirm(t('practices.record.leaveTabConfirm'))
-                ) {
-                  return;
-                }
-                navigateTo(tab.page);
-              }}
-            >
-              <TabIcon page={tab.page} />
-              <span>{t(tab.labelKey)}</span>
-            </button>
-          );
-        })}
-      </nav>
     </div>
   );
 };

@@ -32,11 +32,16 @@ const formatClock = (seconds) => {
   return `${Math.floor(safe / 60)}:${String(safe % 60).padStart(2, '0')}`;
 };
 
+const PlayIcon = () => (
+  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M8.5 5.8v12.4L18 12z" />
+  </svg>
+);
+
 export const HistoryScreen = ({
   t,
   language,
   store,
-  onBack,
   onSettings,
   onRepeat,
   onDelete,
@@ -62,20 +67,11 @@ export const HistoryScreen = ({
 
   return (
     <div className="practices-screen practices-history">
-      <PracticesHeader
-        title={t('practices.history.header')}
-        onBack={onBack}
-        onSettings={onSettings}
-        t={t}
-      />
+      <PracticesHeader showBack={false} onSettings={onSettings} t={t} />
 
       <section className="practices-week">
-        <div className="practices-week-head">
-          <div>
-            <p className="practices-kicker">{t('practices.history.week')}</p>
-            <h1>{t('practices.history.title')}</h1>
-          </div>
-        </div>
+        <h1>{t('practices.history.title')}</h1>
+        <p className="practices-week-caption">{t('practices.history.week')}</p>
 
         <div
           className="practices-week-days"
@@ -87,7 +83,7 @@ export const HistoryScreen = ({
             return (
               <div
                 key={day.date.toISOString()}
-                className="practices-week-day"
+                className={`practices-week-day${day.active ? ' is-active' : ''}`}
                 role="img"
                 aria-label={`${weekday}${
                   day.active ? `, ${t('practices.history.dayActive')}` : ''
@@ -142,20 +138,37 @@ export const HistoryScreen = ({
         <section className="practices-history-section">
           <h2>{t('practices.history.byPractice')}</h2>
           <div className="practices-breakdown-list">
-            {summary.byPractice.map((item) => {
+            {summary.byPractice.map((item, index) => {
               const active = filterPracticeId === item.practiceId;
+              const featured = index === 0;
+              const title =
+                localize(item.title, language) || t('practices.history.noPractice');
               return (
                 <button
                   key={item.practiceId}
                   type="button"
-                  className={`practices-breakdown${active ? ' is-active' : ''}`}
+                  className={`practices-breakdown${featured ? ' practices-breakdown--featured' : ''}${
+                    active ? ' is-active' : ''
+                  }`}
                   aria-pressed={active}
                   onClick={() => setFilterPracticeId(active ? null : item.practiceId)}
                 >
-                  <strong>
-                    {localize(item.title, language) || t('practices.history.noPractice')}
-                  </strong>
-                  <span>
+                  {featured ? (
+                    <>
+                      <strong>{title}</strong>
+                      <span className="practices-breakdown-feature">
+                        {item.yes > 0
+                          ? t('practices.history.featureHelped', {
+                              helped: item.yes,
+                              completed: item.completed,
+                            })
+                          : t('practices.history.featureNoAnswer')}
+                      </span>
+                    </>
+                  ) : (
+                    <strong>{title}</strong>
+                  )}
+                  <span className="practices-breakdown-detail">
                     {t('practices.history.breakdown', {
                       completed: item.completed,
                       helped: item.yes,
@@ -164,6 +177,60 @@ export const HistoryScreen = ({
                     })}
                   </span>
                 </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {hasFavorites && (
+        <section className="practices-history-section">
+          <h2>{t('practices.history.saved')}</h2>
+          <div className="practices-saved-list">
+            {store.favorites.map((favorite) => {
+              const practice = getPractice(favorite.practiceId);
+              const available = Boolean(practice?.published);
+              return (
+                <div key={favorite.practiceId} className="practices-saved-item">
+                  <div className="practices-saved-thumb" aria-hidden="true" />
+                  <div className="practices-saved-text">
+                    <strong>{localize(favorite.title || practice?.title, language)}</strong>
+                    <span>
+                      {available
+                        ? t('practices.card.duration', {
+                            n: Math.max(1, Math.round(practice.durationSec / 60)),
+                          })
+                        : t('practices.history.archive')}
+                    </span>
+                  </div>
+                  <div className="practices-saved-actions">
+                    <button
+                      type="button"
+                      className="practices-star-btn"
+                      aria-label={t('practices.history.removeSaved')}
+                      aria-pressed="true"
+                      onClick={() =>
+                        onUnfavorite({
+                          practiceId: favorite.practiceId,
+                          title: favorite.title,
+                          version: favorite.version,
+                        })
+                      }
+                    >
+                      ★
+                    </button>
+                    <button
+                      type="button"
+                      className="practices-round-play"
+                      disabled={!available}
+                      aria-label={t('practices.history.repeat')}
+                      title={t('practices.history.repeat')}
+                      onClick={() => onRepeat(practice, null, 'favorite')}
+                    >
+                      <PlayIcon />
+                    </button>
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -207,57 +274,6 @@ export const HistoryScreen = ({
                 </div>
               </article>
             ))}
-          </div>
-        </section>
-      )}
-
-      {hasFavorites && (
-        <section className="practices-history-section">
-          <h2>{t('practices.history.saved')}</h2>
-          <div className="practices-saved-list">
-            {store.favorites.map((favorite) => {
-              const practice = getPractice(favorite.practiceId);
-              const available = Boolean(practice?.published);
-              return (
-                <div key={favorite.practiceId} className="practices-saved-item">
-                  <div className="practices-saved-text">
-                    <strong>{localize(favorite.title || practice?.title, language)}</strong>
-                    <span>
-                      {available
-                        ? t('practices.card.duration', {
-                            n: Math.max(1, Math.round(practice.durationSec / 60)),
-                          })
-                        : t('practices.history.archive')}
-                    </span>
-                  </div>
-                  <div className="practices-saved-actions">
-                    <button
-                      type="button"
-                      className="practices-mini-btn"
-                      disabled={!available}
-                      onClick={() => onRepeat(practice, null, 'favorite')}
-                    >
-                      {t('practices.history.repeat')}
-                    </button>
-                    <button
-                      type="button"
-                      className="practices-star-btn"
-                      aria-label={t('practices.history.removeSaved')}
-                      aria-pressed="true"
-                      onClick={() =>
-                        onUnfavorite({
-                          practiceId: favorite.practiceId,
-                          title: favorite.title,
-                          version: favorite.version,
-                        })
-                      }
-                    >
-                      ★
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
           </div>
         </section>
       )}

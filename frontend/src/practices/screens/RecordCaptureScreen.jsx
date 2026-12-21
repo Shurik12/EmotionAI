@@ -105,7 +105,9 @@ export const RecordCaptureScreen = ({
 
   return (
     <div className="practices-screen practices-record-capture">
-      <PracticesHeader title={t('practices.record.captureTitle')} onBack={handleBack} t={t} />
+      <PracticesHeader onBack={handleBack} t={t} />
+
+      <h1 className="practices-capture-title">{t('practices.record.captureTitle')}</h1>
 
       <div className="practices-capture-stage">
         {isVideo ? (

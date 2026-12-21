@@ -29,34 +29,50 @@ const SettingsIcon = () => (
   </svg>
 );
 
-export const PracticesHeader = ({ title, onBack, onSettings, showBack = true, t }) => (
-  <header className="practices-header">
-    <div className="practices-header-side">
-      {showBack && (
-        <button
-          type="button"
-          className="practices-icon-btn"
-          onClick={onBack}
-          aria-label={t('practices.common.back')}
-        >
-          <BackIcon />
-        </button>
-      )}
-    </div>
+export const PracticesHeader = ({
+  title,
+  onBack,
+  onSettings,
+  showBack = true,
+  t,
+  className = '',
+}) => {
+  const withBack = showBack && Boolean(onBack);
+  if (!withBack && !title && !onSettings) return null;
 
-    <span className="practices-header-title">{title}</span>
+  return (
+    <header className={`practices-header${title ? '' : ' practices-header--bare'} ${className}`.trim()}>
+      <div className="practices-header-side">
+        {withBack && (
+          <button
+            type="button"
+            className="practices-icon-btn"
+            onClick={onBack}
+            aria-label={t('practices.common.back')}
+          >
+            <BackIcon />
+          </button>
+        )}
+      </div>
 
-    <div className="practices-header-side practices-header-side--right">
-      {onSettings && (
-        <button
-          type="button"
-          className="practices-icon-btn"
-          onClick={onSettings}
-          aria-label={t('practices.settings.title')}
-        >
-          <SettingsIcon />
-        </button>
+      {title ? (
+        <span className="practices-header-title">{title}</span>
+      ) : (
+        <span className="practices-header-gap" aria-hidden="true" />
       )}
-    </div>
-  </header>
-);
+
+      <div className="practices-header-side practices-header-side--right">
+        {onSettings && (
+          <button
+            type="button"
+            className="practices-icon-btn"
+            onClick={onSettings}
+            aria-label={t('practices.settings.title')}
+          >
+            <SettingsIcon />
+          </button>
+        )}
+      </div>
+    </header>
+  );
+};

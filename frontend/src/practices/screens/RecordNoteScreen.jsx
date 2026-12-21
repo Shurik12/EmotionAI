@@ -36,7 +36,7 @@ export const RecordNoteScreen = ({ t, format, durationSec, onBack, onSave, onDir
 
   return (
     <div className="practices-screen practices-record-note">
-      <PracticesHeader title={t('practices.record.noteTitle')} onBack={handleBack} t={t} />
+      <PracticesHeader onBack={handleBack} t={t} />
 
       <div className="practices-record-hero">
         <div className="practices-record-orb practices-record-orb--small" aria-hidden="true" />
