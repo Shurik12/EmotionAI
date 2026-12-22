@@ -1,35 +1,55 @@
 #!/bin/bash
 
-# install_vm - Install dependencies and shared libraries on the VM
+# install_vm - Install dependencies, shared libraries and model weights on the VM
 #
-# Usage: ./install_vm <vm-host>
+# Usage: ./install_vm [vm-host]
 #
 # Steps:
 #   1. Install runtime dependencies + infrastructure on the VM
 #   2. Copy shared libraries (libtorch, onnxruntime) to the VM
 #   3. Register so/ in the linker path
+#   4. Copy required model weights (including text-emotion RuBERT + whisper STT)
+#   5. Set up cleanup cron job
+#
+# Model files can be overridden with environment variables:
+#   TEXT_MODEL=models/text_emotion_model.pt
+#   TEXT_VOCAB=models/text_emotion_vocab.txt
+#   STT_MODEL=models/ggml-large-v3-turbo-q5_0.bin
 #
 # Example:
 #   ./install_vm alpha.razuma.pro
 
-set -e
+set -euo pipefail
 
 VM_USER="alex"
 VM_HOST=""
 VM_DIR="/home/alex/emotionai"
 
+TEXT_MODEL="${TEXT_MODEL:-models/text_emotion_model.pt}"
+TEXT_VOCAB="${TEXT_VOCAB:-models/text_emotion_vocab.txt}"
+STT_MODEL="${STT_MODEL:-models/ggml-large-v3-turbo-q5_0.bin}"
+
 usage() {
-    echo "Usage: $0 <vm-host>"
+    echo "Usage: $0 [vm-host]"
     echo ""
-    echo "Installs system dependencies and shared libraries on the target VM."
+    echo "Installs system dependencies, shared libraries and models on the target VM."
     echo ""
     echo "Arguments:"
-    echo "  vm-host    Hostname or IP of the target VM (e.g. alpha.razuma.pro)"
+    echo "  vm-host    Hostname or IP of the target VM (default: 45.132.179.232)"
+    echo ""
+    echo "Environment:"
+    echo "  TEXT_MODEL  local path to the text-emotion TorchScript model"
+    echo "  TEXT_VOCAB  local path to the WordPiece vocabulary"
+    echo "  STT_MODEL   local path to the whisper.cpp ggml model"
     echo ""
     echo "Example:"
     echo "  $0 alpha.razuma.pro"
     exit 1
 }
+
+if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    usage
+fi
 
 if [ $# -lt 1 ]; then
     VM_HOST="45.132.179.232"
@@ -39,6 +59,11 @@ else
 fi
 VM_SSH="${VM_USER}@${VM_HOST}"
 
+if [ ! -f "contrib/libtorch/lib/libtorch.so" ]; then
+    echo "ERROR: contrib/libtorch is missing. Run 'make install' from the repo root first."
+    exit 1
+fi
+
 echo "============================================"
 echo "  Installing EmotionAI dependencies on ${VM_HOST}"
 echo "============================================"
@@ -47,8 +72,8 @@ echo "============================================"
 # 1. Install apt packages on the VM
 # -------------------------------------------------------
 echo ""
-echo "[1/4] Installing system dependencies on ${VM_HOST}..."
-ssh -t "${VM_SSH}" "sudo apt-get update && sudo apt-get install -y \
+echo "[1/5] Installing system dependencies on ${VM_HOST}..."
+ssh "${VM_SSH}" "sudo apt-get update && sudo apt-get install -y \
     ca-certificates \
     certbot \
     curl \
@@ -60,6 +85,7 @@ ssh -t "${VM_SSH}" "sudo apt-get update && sudo apt-get install -y \
     libcurl4-openssl-dev \
     libfftw3-dev \
     libfmt-dev \
+    libgomp1 \
     libhiredis-dev \
     libopencv-dev \
     libpugixml-dev \
@@ -69,6 +95,7 @@ ssh -t "${VM_SSH}" "sudo apt-get update && sudo apt-get install -y \
     libyaml-cpp-dev \
     nginx \
     python3-certbot-nginx \
+    rsync \
     uuid-dev \
     zlib1g-dev"
 
@@ -76,9 +103,9 @@ ssh -t "${VM_SSH}" "sudo apt-get update && sudo apt-get install -y \
 # 2. Copy shared libraries
 # -------------------------------------------------------
 echo ""
-echo "[2/4] Copying shared libraries to ${VM_HOST}..."
+echo "[2/5] Copying shared libraries to ${VM_HOST}..."
 
-ssh "${VM_SSH}" "mkdir -p ${VM_DIR}/so"
+ssh "${VM_SSH}" "mkdir -p ${VM_DIR}/so ${VM_DIR}/models ${VM_DIR}/storage ${VM_DIR}/uploads ${VM_DIR}/results ${VM_DIR}/logs"
 
 scp contrib/libtorch/lib/libtorch.so \
     contrib/libtorch/lib/libtorch_cpu.so \
@@ -96,16 +123,58 @@ ssh "${VM_SSH}" "chmod +x ${VM_DIR}/cleanup"
 # 3. Register so/ in ld.so.conf.d
 # -------------------------------------------------------
 echo ""
-echo "[3/4] Registering ${VM_DIR}/so in linker path..."
-ssh -t "${VM_SSH}" "echo '${VM_DIR}/so' | sudo tee /etc/ld.so.conf.d/emotionai.conf && sudo ldconfig"
+echo "[3/5] Registering ${VM_DIR}/so in linker path..."
+ssh "${VM_SSH}" "echo '${VM_DIR}/so' | sudo tee /etc/ld.so.conf.d/emotionai.conf && sudo ldconfig"
 echo "  -> Libraries registered."
 
 # -------------------------------------------------------
-# 4. Set up cleanup cron job
+# 4. Copy required model weights (only files missing on the VM)
 # -------------------------------------------------------
 echo ""
-echo "[4/4] Setting up cleanup cron job on ${VM_HOST}..."
-ssh -t "${VM_SSH}" "(crontab -l 2>/dev/null | grep -v '/home/alex/emotionai/cleanup'; echo '0 */6 * * * /home/alex/emotionai/cleanup') | crontab -"
+echo "[4/5] Syncing models to ${VM_HOST}:${VM_DIR}/models ..."
+
+sync_missing_model() {
+    local src="$1"
+    if [ ! -f "${src}" ]; then
+        echo "  WARNING: local model not found, skipped: ${src}"
+        return 0
+    fi
+    local base
+    base="$(basename "${src}")"
+    if ssh "${VM_SSH}" "test -s '${VM_DIR}/models/${base}'"; then
+        echo "  already present: ${base}"
+        return 0
+    fi
+    echo "  -> copying ${src} (${base})..."
+    rsync -av --partial --progress "${src}" "${VM_SSH}:${VM_DIR}/models/${base}"
+}
+
+# Existing image/audio models (needed by the standard detector).
+for m in \
+    models/enet_b0_8_va_mtl.pt \
+    models/enet_b0_8_va_mtl.onnx \
+    models/enet_b2_7.pt \
+    models/audio_model.pt \
+    models/det1.prototxt models/det1.caffemodel \
+    models/det2.prototxt models/det2.caffemodel \
+    models/det3.prototxt models/det3.caffemodel; do
+    sync_missing_model "${m}"
+done
+
+# New text emotion model + whisper STT model (paths may be overridden).
+sync_missing_model "${TEXT_MODEL}"
+sync_missing_model "${TEXT_VOCAB}"
+sync_missing_model "${STT_MODEL}"
+
+echo "  -> Models ready. Make sure config.yaml references the expected file names,"
+echo "     or set text.model_path / text.tokenizer_path / stt.model_path accordingly."
+
+# -------------------------------------------------------
+# 5. Set up cleanup cron job
+# -------------------------------------------------------
+echo ""
+echo "[5/5] Setting up cleanup cron job on ${VM_HOST}..."
+ssh "${VM_SSH}" "(crontab -l 2>/dev/null | grep -v '${VM_DIR}/cleanup'; echo '0 */6 * * * ${VM_DIR}/cleanup') | crontab -"
 echo "  -> Cleanup script scheduled every 6 hours."
 
 echo ""
