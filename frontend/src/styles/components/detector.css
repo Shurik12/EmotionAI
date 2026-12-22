@@ -848,3 +848,48 @@
     font-size: 13.5px;
   }
 }
+
+/* Text-emotion mode */
+.text-input-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.text-input {
+  width: 100%;
+  min-height: 140px;
+  resize: vertical;
+  padding: 0.75rem;
+  border: 1px solid var(--color-border, #d0d5dd);
+  border-radius: 10px;
+  font: inherit;
+  line-height: 1.45;
+  background: #fff;
+  color: inherit;
+}
+
+.text-input:focus {
+  outline: 2px solid var(--color-primary, #2f6fed);
+  outline-offset: 1px;
+}
+
+.text-input-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+  color: var(--color-text-muted, #667085);
+}
+
+.text-file-btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.85rem;
+}
+
+.text-model-meta {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #667085);
+}

@@ -123,6 +123,30 @@ bool Config::loadFromFile(const std::string &config_path)
             new_data.model.face_detection_models_path = model["face_detection_models_path"].as<std::string>(new_data.model.face_detection_models_path);
         }
 
+        if (root["text"])
+        {
+            const auto &text = root["text"];
+            auto &cfg = new_data.text;
+            cfg.enabled = text["enabled"].as<bool>(cfg.enabled);
+            cfg.model_path = text["model_path"].as<std::string>(cfg.model_path);
+            cfg.tokenizer_path = text["tokenizer_path"].as<std::string>(cfg.tokenizer_path);
+            cfg.model_name = text["model_name"].as<std::string>(cfg.model_name);
+            cfg.max_input_chars = text["max_input_chars"].as<int>(cfg.max_input_chars);
+            cfg.max_seq_length = text["max_seq_length"].as<int>(cfg.max_seq_length);
+            cfg.media_analysis = text["media_analysis"].as<bool>(cfg.media_analysis);
+        }
+
+        if (root["stt"])
+        {
+            const auto &stt = root["stt"];
+            auto &cfg = new_data.stt;
+            cfg.enabled = stt["enabled"].as<bool>(cfg.enabled);
+            cfg.model_path = stt["model_path"].as<std::string>(cfg.model_path);
+            cfg.language = stt["language"].as<std::string>(cfg.language);
+            cfg.threads = stt["threads"].as<int>(cfg.threads);
+            cfg.max_duration_seconds = stt["max_duration_seconds"].as<int>(cfg.max_duration_seconds);
+        }
+
         if (root["cluster"])
         {
             const auto &cluster = root["cluster"];

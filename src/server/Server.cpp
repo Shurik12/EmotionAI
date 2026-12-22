@@ -80,6 +80,8 @@ namespace
             return "focus_session_get";
         if (endpoint == "/api/focus/breakdown")
             return "focus_breakdown";
+        if (endpoint == "/api/text/analyze")
+            return "text_analyze";
         if (endpoint == "/api/progress/:id" || endpoint == "/api/progress")
             return "task_progress";
         if (endpoint == "/api/burnout/baseline/:id")
@@ -500,6 +502,8 @@ void Server::setupRoutes()
          { handleFocusSessionCreate(ctx, body); }},
         {"/api/focus/breakdown", [this](auto &&ctx, auto &&body)
          { handleFocusBreakdown(ctx, body); }},
+        {"/api/text/analyze", [this](auto &&ctx, auto &&body)
+         { handleTextAnalyze(ctx, body); }},
         {"/api/review", [this](auto &&ctx, auto &&body)
          { handleReview(ctx, body); }},
         // Resumable upload (mobile-friendly): init -> chunk* -> complete.
@@ -545,6 +549,7 @@ void Server::setupRoutes()
                               "/api/health", "/api/burnout/analyze", "/api/burnout/baseline", "/static",
                               "/api/upload_external_influence", "/api/external-influence/analyze",
                               "/api/focus/session", "/api/focus/breakdown", "/api/review",
+                              "/api/text/analyze",
                               "/api/upload/init", "/api/upload/chunk", "/api/upload/complete", "/api/upload/abort",
                               "/api/auth/device", "/api/auth/revoke", "/api/analytics/event"})
     {
@@ -2284,6 +2289,72 @@ void Server::handleFocusBreakdown(const std::shared_ptr<ClientContext> &context,
     {
         LOG_ERROR("Exception in focus breakdown: {}", e.what());
         log_llm("", Config::instance().ai().model, 0, 0, 0, 500);
+        sendErrorResponse(context->fd, 500, "Internal server error");
+    }
+}
+
+// Local offline Russian text-emotion analysis. Runs synchronously on the epoll
+// thread like the Focus breakdown; the text is never logged or forwarded to
+// any external service.
+void Server::handleTextAnalyze(const std::shared_ptr<ClientContext> &context, const std::string &body)
+{
+    try
+    {
+        if (!file_processor_ || !file_processor_->is_text_model_loaded())
+        {
+            sendErrorResponse(context->fd, 503, "Text emotion model not available");
+            return;
+        }
+
+        nlohmann::json request;
+        try
+        {
+            request = nlohmann::json::parse(body);
+        }
+        catch (const nlohmann::json::exception &)
+        {
+            sendErrorResponse(context->fd, 400, "Invalid JSON");
+            return;
+        }
+
+        if (!request.is_object() || !request.contains("text") || !request["text"].is_string())
+        {
+            sendErrorResponse(context->fd, 400, "text is required");
+            return;
+        }
+
+        const std::string text = request["text"].get<std::string>();
+        if (text.find_first_not_of(" \t\r\n") == std::string::npos)
+        {
+            sendErrorResponse(context->fd, 400, "text is required");
+            return;
+        }
+
+        const auto max_chars = static_cast<std::size_t>(
+            std::max(1, Config::instance().text().max_input_chars));
+        if (text.size() > max_chars * 4)
+        {
+            // Hard byte cap before any UTF-8/tokenization work. The analyzer
+            // itself trims to max_input_chars characters and reports
+            // `truncated: true`.
+            sendErrorResponse(context->fd, 413, "Text is too long");
+            return;
+        }
+
+        auto result = file_processor_->analyze_text(text);
+        if (result.contains("error"))
+        {
+            const std::string error_type = result.value("error_type", "");
+            const int status = error_type == "validation" ? 400 : 500;
+            sendErrorResponse(context->fd, status, result.value("error", "Text analysis failed"));
+            return;
+        }
+
+        sendHttpResponse(context->fd, 200, "application/json", result.dump());
+    }
+    catch (const std::exception &e)
+    {
+        LOG_ERROR("Exception in text analysis: {}", e.what());
         sendErrorResponse(context->fd, 500, "Internal server error");
     }
 }

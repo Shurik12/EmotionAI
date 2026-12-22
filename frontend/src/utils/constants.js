@@ -2,6 +2,7 @@ export const EMOTION_COLORS = {
   anger: '#ea4335',
   contempt: '#9E9E9E',
   disgust: '#9C27B0',
+  enthusiasm: '#FF9800',
   fear: '#4285f4',
   neutral: '#fbbc05',
   happiness: '#34a853',
@@ -92,15 +93,18 @@ export const PROCESSING_MODES = [
   { value: 'external_influence', labelKey: 'detector.modes.externalInfluence' },
   { value: 'burnout', labelKey: 'detector.modes.burnout' },
   { value: 'standard', labelKey: 'detector.modes.standard' },
+  { value: 'text', labelKey: 'detector.modes.text' },
 ];
 
 // Which uploaded media kinds each processing mode can handle. Standard (batch)
 // dispatches by file type (image / video / audio); burnout and external
-// influence are audio-only, so an image uploaded there always fails.
+// influence are audio-only, so an image uploaded there always fails. Text
+// mode takes typed/pasted or .txt input instead of a media upload.
 export const MODE_FILE_KINDS = {
   standard: ['image', 'video', 'audio'],
   burnout: ['audio'],
   external_influence: ['audio'],
+  text: [],
 };
 
 export const detectFileKind = (file) => {

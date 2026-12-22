@@ -12,6 +12,8 @@
 #include <emotionai/Image.h>
 #include <emotionai/Audio.h>
 #include <emotionai/ReviewScorer.h>
+#include <emotionai/TextEmotionAnalyzer.h>
+#include <emotionai/Transcriber.h>
 #include <storage/FileStorage.h>
 #include <torch/script.h>
 #include <audio/BurnoutModels.h>
@@ -84,6 +86,12 @@ public:
     bool delete_user_baseline(const std::string& user_id);
     // =========================================
 
+    // ============ Text emotion analysis (local offline RuBERT) ============
+    bool is_text_model_loaded() const { return text_model_loaded_; }
+    bool is_stt_loaded() const { return stt_loaded_; }
+    nlohmann::json analyze_text(const std::string& text);
+    // =========================================================================
+
     // ============ NEW: External influence (scam signal) API ============
     // Split one call recording into consecutive windows and compute the
     // external-influence signal over them. Returns the full analysis
@@ -132,15 +140,26 @@ private:
     // Models
     std::unique_ptr<EmotiEffLib::EmotiEffLibRecognizer> fer_;
     std::unique_ptr<torch::jit::Module> audio_torch_model_;
+    std::unique_ptr<TextEmotionAnalyzer> text_analyzer_;
+    std::unique_ptr<Transcriber> transcriber_;
     std::mutex model_mutex_;
     
     bool model_loaded_ = false;
     bool audio_model_loaded_ = false;
+    bool text_model_loaded_ = false;
+    bool stt_loaded_ = false;
 
     // Initialization
     void initialize_models();
     bool load_image_model(const std::string& model_path, const std::string& backend);
     bool load_audio_model(const std::string& model_path);
+
+    // Best-effort internal stage for standard audio/video uploads: decode the
+    // audio track, transcribe (whisper.cpp, RU) and run the text-emotion model.
+    // The result is written to storage as internal/media_text_<task_id>.json
+    // and deliberately neither returned by the upload API nor served by
+    // /api/results yet.
+    void analyze_media_text(const std::string& task_id, const std::string& filepath);
 
     // File type detection
     static bool is_audio_file(const std::string& filename);

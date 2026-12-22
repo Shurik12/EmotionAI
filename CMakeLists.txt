@@ -146,6 +146,31 @@ if(EXISTS ${WITH_ONNX})
     add_definitions(-DHAVE_ONNX)
 endif()
 
+# Local speech-to-text (whisper.cpp). The checkout lives in contrib/whisper.cpp
+# (fetched by install_deps into the gitignored contrib directory). Build it as
+# a static library and link it into emotionai_lib when present.
+set(WHISPER_AVAILABLE FALSE)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/contrib/whisper.cpp/CMakeLists.txt")
+    set(WHISPER_AVAILABLE TRUE)
+    set(WHISPER_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+    set(WHISPER_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+    set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
+    set(WHISPER_BUILD_IS_DEV OFF CACHE BOOL "" FORCE)
+    set(WHISPER_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    # The project's default build type is Debug; whisper/ggml CPU inference is
+    # unusably slow without optimization, so build only this subtree as Release.
+    set(_saved_build_type ${CMAKE_BUILD_TYPE})
+    set(BUILD_TYPE_SAVED "${CMAKE_BUILD_TYPE}")
+    set(CMAKE_BUILD_TYPE Release)
+    add_subdirectory(contrib/whisper.cpp EXCLUDE_FROM_ALL)
+    set(CMAKE_BUILD_TYPE ${_saved_build_type})
+    add_definitions(-DHAVE_WHISPER)
+    message(STATUS "whisper.cpp found at: contrib/whisper.cpp")
+else()
+    message(WARNING "whisper.cpp not found in contrib/ - speech-to-text for audio/video will be disabled")
+endif()
+
 # Collect source files
 set(SRC_DIRS
     ${CMAKE_CURRENT_SOURCE_DIR}/src/audio
@@ -178,6 +203,7 @@ endforeach()
 add_library(emotionai_lib STATIC ${src_sources})
 target_include_directories(emotionai_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
+    ${CMAKE_CURRENT_SOURCE_DIR}/contrib/whisper.cpp/include
     ${EMOTIEFFLIB_INCLUDE_DIRS}
     ${HIREDIS_INCLUDE_DIR}
     ${CMAKE_CURRENT_SOURCE_DIR}/contrib/minio-cpp/include
@@ -217,6 +243,10 @@ else()
     else()
         message(WARNING "curlpp not found, continuing without it")
     endif()
+endif()
+
+if(WHISPER_AVAILABLE)
+    target_link_libraries(emotionai_lib PUBLIC whisper)
 endif()
 
 target_compile_definitions(emotionai_lib PUBLIC

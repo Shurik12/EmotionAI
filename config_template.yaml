@@ -88,6 +88,29 @@ ai:
   timeout_seconds: 30        # Focus breakdown (runs on the epoll thread)
   media_timeout_seconds: 120  # image/video interpretation (worker thread, verbose reasoning)
 
+# Local offline text emotion analysis (RuBERT CEDR-M7 via TorchScript).
+# The model and WordPiece vocabulary are produced by
+# training/export_text_emotion.py and live in models/ (gitignored).
+text:
+  enabled: true
+  model_path: "models/text_emotion_model.pt"
+  tokenizer_path: "models/text_emotion_vocab.txt"
+  model_name: "rubert-base-emotion-russian-cedr-m7"
+  max_input_chars: 20000
+  max_seq_length: 512
+  # Standard audio/video uploads also get a transcript + text-emotion pass.
+  # Its result is saved under internal/media_text_<task_id>.json (not served
+  # publicly) and is not returned by the upload API yet.
+  media_analysis: true
+
+# Local Russian speech-to-text (whisper.cpp, statically linked).
+stt:
+  enabled: true
+  model_path: "models/ggml-large-v3-turbo-q5_0.bin"
+  language: "ru"
+  threads: 8
+  max_duration_seconds: 3600
+
 # Structured analytics event log (contest requirement 5.1). One JSON object per
 # line: anonymized user id, UTC timestamp, traffic source, call type,
 # result/error code, and LLM token usage. Empty `path` -> <paths.logs>/analytics.jsonl.

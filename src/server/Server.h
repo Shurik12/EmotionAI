@@ -203,6 +203,9 @@ private:
     // Only the task text and block duration are ever sent to the model.
     void handleFocusBreakdown(const std::shared_ptr<ClientContext> &context, const std::string &body);
 
+    // Local offline text-emotion analysis (POST /api/text/analyze).
+    void handleTextAnalyze(const std::shared_ptr<ClientContext> &context, const std::string &body);
+
     // Review (EMO-26): video review with self-assessment and emotion-based scoring
     void handleReview(const std::shared_ptr<ClientContext> &context, const std::string &body);
 

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLanguage } from '../hooks/useLanguage';
 import { useNavigation } from '../hooks/useNavigation';
 import { useFileUpload } from '../hooks/useFileUpload';
+import { apiClient } from '../api/client';
 import { useProgress } from '../hooks/useProgress';
 import { DetectorUpload } from './DetectorUpload';
 import { DetectorResults } from './DetectorResults';
@@ -17,6 +18,10 @@ export const Detector = () => {
   const [results, setResults] = useState(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState(null);
+  const [textInput, setTextInput] = useState('');
+  const [textFileName, setTextFileName] = useState('');
+  const textFileRef = useRef(null);
+  const isTextMode = mode === 'text';
   
   const {
     file,
@@ -59,6 +64,25 @@ export const Detector = () => {
       setError('errors.consentRequired');
       return;
     }
+    if (isTextMode) {
+      if (!textInput.trim()) {
+        setError('errors.textRequired');
+        return;
+      }
+      setResults(null);
+      setError(null);
+      setIsProcessing(true);
+      try {
+        const data = await apiClient.analyzeText(textInput);
+        setResults({ ...data, type: 'text' });
+      } catch (err) {
+        console.error('Text analysis error:', err);
+        setError(err.message || 'errors.processingFailed');
+      } finally {
+        setIsProcessing(false);
+      }
+      return;
+    }
     if (!modeAcceptsFileKind(mode, fileKind)) {
       setError('errors.modeFileMismatch');
       return;
@@ -82,8 +106,29 @@ export const Detector = () => {
     }
   };
 
+  const handleTextFileChange = async (e) => {
+    const selectedFile = e.target.files?.[0];
+    e.target.value = '';
+    if (!selectedFile) return;
+    try {
+      const content = await selectedFile.text();
+      setTextInput(content);
+      setTextFileName(selectedFile.name);
+      setError(null);
+    } catch (err) {
+      console.error('Text file read error:', err);
+      setError('errors.textFileReadError');
+    }
+  };
+
+  const handleClearText = () => {
+    setTextInput('');
+    setTextFileName('');
+  };
+
   const handleClear = () => {
     clearFile();
+    handleClearText();
     setResults(null);
     setError(null);
     setIsProcessing(false);
@@ -105,15 +150,67 @@ export const Detector = () => {
           <div className="detector-panel">
             <h2 className="detector-panel-title">{t('detector.panelInstruction')}</h2>
 
-            <DetectorUpload
-              file={file}
-              fileName={fileName}
-              fileSize={fileSize}
-              preview={preview}
-              isProcessing={isProcessing || isUploading}
-              onFileSelect={handleFileSelect}
-              onClear={handleClear}
-            />
+            {isTextMode ? (
+              <div className="text-input-block">
+                <label className="field-label" htmlFor="text-analysis-input">
+                  {t('detector.text.title')}
+                </label>
+                <textarea
+                  id="text-analysis-input"
+                  className="text-input"
+                  rows={6}
+                  value={textInput}
+                  onChange={(e) => setTextInput(e.target.value)}
+                  placeholder={t('detector.text.placeholder')}
+                  maxLength={20000}
+                  disabled={isProcessing}
+                />
+                <div className="text-input-meta">
+                  <span>{t('detector.text.chars', { count: textInput.length })}</span>
+                  <button
+                    type="button"
+                    className="btn text-file-btn"
+                    onClick={() => textFileRef.current?.click()}
+                    disabled={isProcessing}
+                  >
+                    {t('detector.text.uploadFile')}
+                  </button>
+                  <input
+                    ref={textFileRef}
+                    type="file"
+                    className="file-input"
+                    accept=".txt,text/plain"
+                    onChange={handleTextFileChange}
+                    disabled={isProcessing}
+                  />
+                </div>
+                {textFileName && (
+                  <div className="file-info">
+                    <span>{textFileName}</span>
+                    <button
+                      type="button"
+                      className="remove-file"
+                      onClick={handleClearText}
+                      disabled={isProcessing}
+                      aria-label={t('common.clear')}
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+                <p className="formats">{t('detector.text.hint', { max: 20000 })}</p>
+              </div>
+            ) : (
+              <DetectorUpload
+                file={file}
+                fileName={fileName}
+                fileSize={fileSize}
+                preview={preview}
+                isProcessing={isProcessing || isUploading}
+                onFileSelect={handleFileSelect}
+                onClear={handleClear}
+              />
+            )}
 
             <label className="field-label" htmlFor="mode-select">
               {t('detector.processingMode')}
@@ -151,7 +248,12 @@ export const Detector = () => {
             <button
               className="btn analyze-btn"
               onClick={handleUpload}
-              disabled={!file || !consentGiven || isProcessing || isUploading}
+              disabled={
+                (isTextMode ? !textInput.trim() : !file) ||
+                !consentGiven ||
+                isProcessing ||
+                isUploading
+              }
             >
               {isProcessing || isUploading ? t('detector.processing') : t('detector.analyze')}
             </button>
@@ -224,7 +326,13 @@ export const Detector = () => {
         </div>
       </section>
 
-      {results && <DetectorResults results={results} fileName={fileName} mode={mode} />}
+      {results && (
+        <DetectorResults
+          results={results}
+          fileName={isTextMode ? textFileName || null : fileName}
+          mode={mode}
+        />
+      )}
     </div>
   );
 };
