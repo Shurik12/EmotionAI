@@ -11,6 +11,7 @@ const MODE_LABEL_KEYS = {
   image: 'detector.modes.standard',
   video: 'detector.modes.standard',
   audio: 'detector.modes.standard',
+  text: 'detector.modes.text',
   burnout: 'detector.modes.burnout',
   audio_burnout: 'detector.modes.burnout',
   external_influence: 'detector.modes.externalInfluence',
@@ -54,6 +55,8 @@ export const DetectorResults = ({ results, fileName, mode }) => {
         return <VideoResults results={results} resultData={resultData} />;
       case 'audio':
         return <AudioResults results={results} resultData={resultData} />;
+      case 'text':
+        return <TextResults results={results} resultData={resultData} />;
       case 'audio_burnout':
         return <AudioBurnoutResults results={results} resultData={resultData} burnout={burnout} />;
       case 'audio_external_influence':
@@ -338,6 +341,40 @@ const AudioResults = ({ results, resultData }) => {
       <ValenceArousal features={features} />
       
       {burnout && <BurnoutAnalysis data={burnout} />}
+    </div>
+  );
+};
+
+const TextResults = ({ results, resultData }) => {
+  const { t } = useLanguage();
+  const { emotions } = getEmotionEntries(resultData?.additional_probs);
+  // The unified scale includes zero-probability slots for classes the text
+  // model does not predict (contempt/surprise); hide them from the chart.
+  const visibleEmotions = Object.entries(emotions)
+    .filter(([, value]) => Number.isFinite(value) && value > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const main = resultData?.main_prediction;
+
+  return (
+    <div className="result-card">
+      <h3>📝 {t('detector.textAnalysis')}</h3>
+      {main && (
+        <div className="main-emotion">
+          <strong>{t('detector.mainEmotion')}:</strong>{' '}
+          {t(`emotions.${main.label}`) || main.label} ({(main.probability * 100).toFixed(1)}%)
+        </div>
+      )}
+      {visibleEmotions.length > 0 && (
+        <div className="emotion-results">
+          <h4>{t('detector.detectedEmotions')}</h4>
+          {visibleEmotions.map(([key, value]) => (
+            <EmotionBar key={key} emotion={key} probability={value} />
+          ))}
+        </div>
+      )}
+      {resultData?.model && (
+        <p className="text-model-meta">{resultData.model}</p>
+      )}
     </div>
   );
 };

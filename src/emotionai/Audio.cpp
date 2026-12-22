@@ -727,6 +727,29 @@ nlohmann::json Audio::process_audio(torch::jit::Module* audio_model)
     return result;
 }
 
+std::vector<float> Audio::pcm_16k_mono() const
+{
+    if (!loaded_ || audio_data_.empty() || sample_rate_ <= 0) {
+        return {};
+    }
+    std::vector<float> pcm = audio::linearResample(audio_data_, sample_rate_, 16000);
+    if (pcm.empty()) {
+        return {};
+    }
+    // WAV decoding leaves 16-bit PCM in [-1, 1); FFmpeg's float output can
+    // exceed it. Normalize peaks above 1 the same way the burnout path does.
+    float peak = 0.0f;
+    for (float sample : pcm) {
+        peak = std::max(peak, std::abs(sample));
+    }
+    if (peak > 1.0f) {
+        for (float& sample : pcm) {
+            sample /= peak;
+        }
+    }
+    return pcm;
+}
+
 audio::AcousticFeatures Audio::extract_acoustic_features() const
 {
     if (!loaded_ || audio_data_.empty()) {

@@ -163,9 +163,143 @@ void FileProcessor::initialize_models()
     // Load audio model
     load_audio_model(config.model().audio_model_path);
 
-    LOG_INFO("Models initialized. Image: {}, Audio: {}", 
-             model_loaded_ ? "OK" : "FAIL", 
-             audio_model_loaded_ ? "OK" : "FAIL");
+    // Load local text-emotion model (RuBERT TorchScript + WordPiece vocab)
+    const auto& text_cfg = config.text();
+    if (text_cfg.enabled)
+    {
+        std::string err;
+        auto analyzer = std::make_unique<TextEmotionAnalyzer>();
+        if (analyzer->load(text_cfg.model_path, text_cfg.tokenizer_path,
+                           text_cfg.model_name, text_cfg.max_seq_length,
+                           text_cfg.max_input_chars, &err))
+        {
+            text_analyzer_ = std::move(analyzer);
+            text_model_loaded_ = true;
+        }
+        else
+        {
+            LOG_WARN("Text emotion model not loaded: {}", err);
+        }
+    }
+    else
+    {
+        LOG_INFO("Text emotion model disabled by config (text.enabled=false)");
+    }
+
+    // Load local speech-to-text model (whisper.cpp) for media transcripts
+    const auto& stt_cfg = config.stt();
+    if (stt_cfg.enabled)
+    {
+        std::string err;
+        auto transcriber = std::make_unique<Transcriber>();
+        if (transcriber->load(stt_cfg.model_path, stt_cfg.language,
+                              stt_cfg.threads, stt_cfg.max_duration_seconds, &err))
+        {
+            transcriber_ = std::move(transcriber);
+            stt_loaded_ = true;
+        }
+        else
+        {
+            LOG_WARN("Speech-to-text model not loaded: {}", err);
+        }
+    }
+    else
+    {
+        LOG_INFO("Speech-to-text disabled by config (stt.enabled=false)");
+    }
+
+    LOG_INFO("Models initialized. Image: {}, Audio: {}, Text: {}, STT: {}",
+             model_loaded_ ? "OK" : "FAIL",
+             audio_model_loaded_ ? "OK" : "FAIL",
+             text_model_loaded_ ? "OK" : "FAIL",
+             stt_loaded_ ? "OK" : "FAIL");
+}
+
+nlohmann::json FileProcessor::analyze_text(const std::string& text)
+{
+    if (!text_model_loaded_ || !text_analyzer_)
+    {
+        return {{"error", "Text emotion model not available"},
+                {"error_type", "model_unavailable"}};
+    }
+    return text_analyzer_->analyze(text);
+}
+
+void FileProcessor::analyze_media_text(const std::string& task_id, const std::string& filepath)
+{
+    const auto& text_cfg = Config::instance().text();
+    if (!text_cfg.media_analysis)
+        return;
+    if (!text_model_loaded_ || !text_analyzer_ || !stt_loaded_ || !transcriber_)
+        return;
+
+    try
+    {
+        Audio media_audio(filepath);
+        if (!media_audio.is_loaded())
+        {
+            LOG_DEBUG("Media text stage skipped (no decodable audio): Task={}", task_id);
+            return;
+        }
+        std::vector<float> pcm = media_audio.pcm_16k_mono();
+        if (pcm.empty())
+        {
+            LOG_DEBUG("Media text stage skipped (empty PCM): Task={}", task_id);
+            return;
+        }
+
+        auto transcript = transcriber_->transcribePcm(pcm);
+        if (!transcript.ok)
+        {
+            LOG_WARN("Media transcription failed: Task={}, error={}", task_id, transcript.error);
+            return;
+        }
+        if (transcript.text.empty())
+        {
+            LOG_INFO("Media text stage: no speech detected, Task={}", task_id);
+            return;
+        }
+
+        auto analysis = text_analyzer_->analyze(transcript.text);
+        if (analysis.contains("error"))
+        {
+            LOG_WARN("Media text analysis failed: Task={}, error={}",
+                     task_id, analysis.value("error", ""));
+            return;
+        }
+
+        nlohmann::json segments = nlohmann::json::array();
+        for (const auto& segment : transcript.segments)
+        {
+            segments.push_back({
+                {"start_ms", segment.start_ms},
+                {"end_ms", segment.end_ms},
+                {"text", segment.text}});
+        }
+
+        nlohmann::json payload = {
+            {"task_id", task_id},
+            {"transcript", transcript.text},
+            {"language", transcript.language},
+            {"segments", segments},
+            {"text_emotion", analysis}};
+
+        // Stored under internal/ (not results/) so it is not reachable via
+        // /api/results even with the task id: the media text stage is computed
+        // internally and intentionally not exposed to clients yet.
+        const std::string internal_path = fmt::format("internal/media_text_{}.json", task_id);
+        const std::string json_str = payload.dump(2);
+        std::vector<uint8_t> content(json_str.begin(), json_str.end());
+        file_storage_->saveFile(content, internal_path);
+        LOG_INFO("Media text stage saved: Task={}, path={}, transcript_chars={}, segments={}, main={}",
+                 task_id, internal_path, transcript.text.size(), transcript.segments.size(),
+                 analysis["main_prediction"].value("label", ""));
+    }
+    catch (const std::exception& e)
+    {
+        // Best-effort: never fail the primary audio/video analysis.
+        LOG_WARN("Media text stage failed: Task={}, error={}", task_id, e.what());
+    }
 }
 
 //=============================================================================
@@ -311,6 +445,9 @@ nlohmann::json FileProcessor::process_audio_file(const std::string& task_id,
 
     // Save result
     save_json_to_storage(result, task_id, "audio");
+
+    // Internal transcript + text-emotion pass (stored, not returned yet).
+    analyze_media_text(task_id, filepath);
 
     LOG_INFO("Audio processing complete: Task={}", task_id);
     return {
@@ -1066,6 +1203,9 @@ nlohmann::json FileProcessor::process_video_file(const std::string& task_id,
     // Second stage: one LLM interpretation over the averaged emotions (not per
     // frame) so a long video costs a single extra model call.
     addAIAnalysis(video_result, avg_emotions, task_id);
+
+    // Internal audio-track transcript + text-emotion pass (stored, not returned).
+    analyze_media_text(task_id, filepath);
 
     return video_result;
 }

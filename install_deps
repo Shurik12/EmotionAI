@@ -71,6 +71,13 @@ cd contrib/emotiefflib
 git submodule update --init --recursive
 cd ../..
 
+# Local speech-to-text engine (whisper.cpp, built statically into the server).
+# Kept outside git (like libtorch/onnxruntime) so a fresh clone fetches it here.
+echo "Cloning whisper.cpp..."
+if [ ! -f contrib/whisper.cpp/CMakeLists.txt ]; then
+    git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git contrib/whisper.cpp
+fi
+
 # Install onnx (optional)
 #
 # Microsoft removed the ONNX Runtime GitHub release assets (the old tarball URL

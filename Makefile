@@ -5,7 +5,7 @@ MODELS_DIR := contrib/emotiefflib/models
 # Override with `make mobile_android JAVA_HOME_ANDROID=/path/to/jdk21`.
 JAVA_HOME_ANDROID ?= $(firstword $(foreach d,$(wildcard /usr/lib/jvm/java-21-openjdk-amd64 $(HOME)/jdk21 /usr/lib/jvm/java-21-openjdk*),$(if $(wildcard $(d)/bin/javac),$(d))))
 
-.PHONY: help install python_env models configure build_backend build_frontend build benchmark benchmark_focus benchmark_ai_cost test \
+.PHONY: help install python_env models text_models configure build_backend build_frontend build benchmark benchmark_focus benchmark_ai_cost test \
         test_integration up up-build down re-up clean clean-data balance \
         build_landing build_compass build_mobile mobile_sync mobile_android
 
@@ -21,6 +21,16 @@ python_env: ## Create .venv and install Python deps (uses uv, pyproject.toml)
 
 models: python_env ## Export C++ model headers from emotiefflib
 	. .venv/bin/activate && cd $(MODELS_DIR) && python3 prepare_models_for_emotieffcpplib.py
+
+text_models: python_env ## Download whisper model + export local text-emotion TorchScript model
+	mkdir -p models
+	test -f models/ggml-large-v3-turbo-q5_0.bin || \
+		curl -L -o models/ggml-large-v3-turbo-q5_0.bin \
+		https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin
+	. .venv/bin/activate && python training/export_text_emotion.py \
+		--model Aniemore/rubert-base-emotion-russian-cedr-m7 \
+		--out models/text_emotion_model.pt \
+		--vocab models/text_emotion_vocab.txt
 
 configure: ## Configure CMake with Ninja
 	cmake -S . -B build -G Ninja

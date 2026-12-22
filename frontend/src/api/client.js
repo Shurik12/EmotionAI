@@ -147,6 +147,9 @@ const ERROR_KEYS = {
   device_identity_quota_exhausted: 'errors.rateLimited',
   'Too many requests': 'errors.rateLimited',
   'Invalid file type': 'errors.invalidFileType',
+  'Text emotion model not available': 'errors.textUnavailable',
+  'text is required': 'errors.textRequired',
+  'Text is too long': 'errors.textTooLong',
 };
 
 // Parse an error response into something the UI can translate. Server errors are
@@ -363,6 +366,22 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ text, duration, lang }),
     });
+  },
+
+  // Local offline text-emotion analysis (POST /api/text/analyze). The text is
+  // sent only to this server's own RuBERT model; no external provider is used.
+  async analyzeText(text) {
+    const response = await authFetch(`${API_BASE}/text/analyze`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+
+    if (!response.ok) {
+      throw new Error(await errorFrom(response));
+    }
+
+    return response.json();
   },
 
   // ---- Device identity lifecycle ----

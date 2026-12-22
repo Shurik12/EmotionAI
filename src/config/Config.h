@@ -50,6 +50,8 @@ public:
 	const auto &burnout() const { return data_.burnout; }
 	const auto &analytics() const { return data_.analytics; }
 	const auto &security() const { return data_.security; }
+	const auto &text() const { return data_.text; }
+	const auto &stt() const { return data_.stt; }
 
 	// Check if config is loaded
 	bool isLoaded() const { return loaded_.load(); }
@@ -129,6 +131,33 @@ private:
 		std::string emotion_model_path = "";
 		std::string audio_model_path = "";
 		std::string face_detection_models_path = "";
+	};
+
+	// Local offline Russian text-emotion model (TorchScript RuBERT exported
+	// by training/export_text_emotion.py) and its WordPiece vocabulary.
+	struct TextConfig
+	{
+		bool enabled{true};
+		std::string model_path{"models/text_emotion_model.pt"};
+		std::string tokenizer_path{"models/text_emotion_vocab.txt"};
+		std::string model_name{"rubert-base-emotion-russian-cedr-m7"};
+		int max_input_chars{20000};
+		int max_seq_length{512};
+		// When true, standard audio/video uploads also get a transcript and a
+		// text-emotion pass. The result is saved under results/ only and is
+		// intentionally not returned by the upload API.
+		bool media_analysis{true};
+	};
+
+	// Local Russian speech-to-text (whisper.cpp). Used for transcript-driven
+	// text analysis of audio and video uploads.
+	struct SttConfig
+	{
+		bool enabled{true};
+		std::string model_path{"models/ggml-large-v3-turbo-q5_0.bin"};
+		std::string language{"ru"};
+		int threads{8};
+		int max_duration_seconds{3600};
 	};
 
 	struct ClusterConfig
@@ -274,6 +303,8 @@ private:
 		audio::BurnoutConfig burnout;
 		AnalyticsConfig analytics;
 		SecurityConfig security;
+		TextConfig text;
+		SttConfig stt;
 	};
 
 	ConfigData data_;

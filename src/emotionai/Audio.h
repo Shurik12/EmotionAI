@@ -51,6 +51,10 @@ public:
     );
     
     audio::AcousticFeatures extract_acoustic_features() const;
+
+    // Mono 16 kHz PCM normalized to [-1, 1], without the 10 s model window
+    // truncation. Used by the speech-to-text stage.
+    std::vector<float> pcm_16k_mono() const;
     
     static nlohmann::json add_burnout_analysis(
         const nlohmann::json& emotion_result,

@@ -10,6 +10,7 @@ config.yaml
 contrib/emotiefflib/
 contrib/libtorch/
 contrib/onnxruntime/
+contrib/whisper.cpp/
 emotion_detection.log
 frontend/build/
 frontend/dist/
