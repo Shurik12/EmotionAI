@@ -158,6 +158,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/contrib/whisper.cpp/CMakeLists.txt")
     set(WHISPER_BUILD_IS_DEV OFF CACHE BOOL "" FORCE)
     set(WHISPER_ALL_WARNINGS OFF CACHE BOOL "" FORCE)
     set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+    # Do not compile ggml with -march=native: the binary is deployed to a VM
+    # with a different CPU, and host-specific ISA extensions (e.g. AVX-VNNI on
+    # a Raptor Lake laptop that an Icelake VM lacks) crash with SIGILL during
+    # transcription. Off keeps a portable AVX2/FMA baseline and runtime paths.
+    set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+    set(GGML_AVX_VNNI OFF CACHE BOOL "" FORCE)
+    set(GGML_AVX512 OFF CACHE BOOL "" FORCE)
     # The project's default build type is Debug; whisper/ggml CPU inference is
     # unusably slow without optimization, so build only this subtree as Release.
     set(_saved_build_type ${CMAKE_BUILD_TYPE})
