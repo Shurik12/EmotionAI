@@ -63,6 +63,39 @@ export const ExternalInfluenceResults = ({ results }) => {
   const reasonKey =
     (isInsufficient && INSUFFICIENT_REASON_KEYS[diag.insufficientReason]) || null;
 
+  const fraud = res.fraudPrediction || {};
+  const verdict =
+    res.fraudVerdict ||
+    fraud.verdict ||
+    (isInsufficient ? 'insufficient_data' : 'not_fraud');
+  const isInsufficientVerdict = verdict === 'insufficient_data';
+  const fraudProbability =
+    typeof res.fraudProbability === 'number'
+      ? res.fraudProbability
+      : typeof fraud.probability === 'number'
+        ? fraud.probability
+        : res.score || 0;
+  const measuredProbability = pct(fraudProbability);
+  const fraudColor = isInsufficientVerdict
+    ? '#6c757d'
+    : verdict === 'fraud'
+      ? '#dc3545'
+      : '#28a745';
+  const modalities = fraud.modalities || {};
+  const available = fraud.available || {};
+  const modalityKeys = [
+    ['audioEmotion', available.audio !== false],
+    ['speechBehavior', available.audio !== false],
+    ['textEmotion', available.textEmotion !== false],
+    ['scamCues', available.transcript !== false],
+    ['contextFlags', available.context !== false],
+  ].filter(([key, enabled]) => enabled && typeof modalities[key] === 'number');
+  const scamCueCategories = fraud.scamCueCategories || res.scamCueCategories || [];
+  const textAnalysis = envelope.text_analysis || {};
+  const transcript = textAnalysis.transcript || '';
+  const textEmotion = textAnalysis.emotion || null;
+  const textMain = textEmotion?.main_prediction || null;
+
   const sortedComponents = Object.keys(components).sort(
     (a, b) => (components[b] || 0) - (components[a] || 0)
   );
@@ -70,6 +103,28 @@ export const ExternalInfluenceResults = ({ results }) => {
   return (
     <div className="ei-result-card">
       <h3>{t('externalInfluence.title')}</h3>
+
+      <div
+        className={`ei-fraud-banner ei-fraud-${verdict}`}
+        style={{ borderLeftColor: fraudColor }}
+      >
+        <div className="ei-fraud-banner-main">
+          <span className="ei-fraud-label">{t('externalInfluence.fraud.title')}</span>
+          <strong className="ei-fraud-verdict" style={{ color: fraudColor }}>
+            {t(`externalInfluence.fraud.verdict.${verdict}`)}
+          </strong>
+        </div>
+        {!isInsufficientVerdict && (
+          <div className="ei-fraud-probability">
+            <span>{t('externalInfluence.fraud.probabilityShort')}: </span>
+            <strong>{measuredProbability}%</strong>
+          </div>
+        )}
+        <p className="ei-fraud-explanation">
+          {t(`externalInfluence.fraud.explanations.${verdict}`)}
+        </p>
+      </div>
+
       <div className="ei-meta">
         <span>
           {t('detector.duration')}: {(envelope.duration || 0).toFixed(1)}s
@@ -111,17 +166,53 @@ export const ExternalInfluenceResults = ({ results }) => {
 
       <div className="ei-metrics-grid">
         <div className="ei-metric-item ei-score-metric">
-          <span className="ei-metric-label">{t('externalInfluence.score')}</span>
+          <span className="ei-metric-label">{t('externalInfluence.fraud.probability')}</span>
           <div className="ei-score-bar">
             <div
               className="ei-score-fill"
-              style={{ width: `${pct(res.score)}%`, backgroundColor: statusColor }}
+              style={{ width: `${measuredProbability}%`, backgroundColor: fraudColor }}
             />
           </div>
-          <span className="ei-metric-value">{pct(res.score)}%</span>
-          <span className="ei-score-hint">{t('externalInfluence.scoreHint')}</span>
+          <span className="ei-metric-value">{measuredProbability}%</span>
+          <span className="ei-score-hint">{t('externalInfluence.fraud.probabilityHint')}</span>
         </div>
       </div>
+
+      {modalityKeys.length > 0 && (
+        <div className="ei-section">
+          <h4>{t('externalInfluence.fraud.modalities')}</h4>
+          <div className="ei-indicators-grid">
+            {modalityKeys.map(([key]) => {
+              const value = pct(modalities[key]);
+              return (
+                <div key={key} className="ei-indicator-item">
+                  <div className="ei-indicator-label">
+                    <span>{t(`externalInfluence.fraud.modalityLabels.${key}`)}</span>
+                    <span className="ei-indicator-value">{value}%</span>
+                  </div>
+                  <div className="ei-indicator-bar">
+                    <div
+                      className="ei-indicator-fill"
+                      style={{ width: `${value}%`, backgroundColor: getIndicatorColor(value) }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {scamCueCategories.length > 0 && (
+        <div className="ei-section">
+          <h4>{t('externalInfluence.fraud.signals')}</h4>
+          <ul className="ei-factors">
+            {scamCueCategories.map((code) => (
+              <li key={code}>{t(`externalInfluence.cueLabels.${code}`)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <div className="ei-chip-row">
         <span
@@ -210,6 +301,25 @@ export const ExternalInfluenceResults = ({ results }) => {
                   })}${diag.windowSize > 1 ? '–' + (diag.bestWindowIndex + diag.windowSize) : ''}`
                 : null}
             </div>
+          )}
+        </div>
+      )}
+
+      {(transcript || textMain) && (
+        <div className="ei-section">
+          <h4>{t('externalInfluence.fraud.transcript')}</h4>
+          {textMain && (
+            <p className="ei-text-emotion">
+              {t('externalInfluence.fraud.textEmotion')}:{' '}
+              {t(`emotions.${textMain.label}`) || textMain.label} (
+              {pct(textMain.probability)}%)
+            </p>
+          )}
+          {transcript && (
+            <details className="ei-transcript-details">
+              <summary>{t('externalInfluence.fraud.showTranscript')}</summary>
+              <p className="ei-transcript-text">{transcript}</p>
+            </details>
           )}
         </div>
       )}

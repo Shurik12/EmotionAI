@@ -762,10 +762,10 @@ export const translations = {
       },
     },
     externalInfluence: {
-      title: 'Сигнал возможного внешнего воздействия',
-      subtitle: 'Антифрод-ориентир по аудиозаписи разговора (пилот)',
-      score: 'Индекс выраженности сигнала',
-      scoreHint: 'Не является вероятностью мошенничества.',
+      title: 'Антифрод-оценка разговора',
+      subtitle: 'Мультимодальная оценка мошенничества: аудио + расшифровка речи (пилот)',
+      score: 'Вероятность мошенничества',
+      scoreHint: 'Автоматическая оценка по аудио, тексту и контексту; не является доказательством.',
       quality: 'Качество аудио',
       persistentPattern: 'Устойчивое сочетание признаков',
       contextConfirmed: 'Подтверждено контекстными признаками',
@@ -777,7 +777,50 @@ export const translations = {
       managerAction: 'Действие менеджера',
       importantNote: 'Важно знать',
       disclaimer:
-        'Результат — пилотный сигнал возможного внешнего воздействия на сотрудника. Он не является доказательством мошенничества, не определяет виновность и сам по себе не должен блокировать операции или служить единственным основанием для решений.',
+        'Результат — автоматическая оценка вероятности мошенничества по эмоциям в аудио, речевому поведению, расшифровке речи и контекстным признакам. Она не является доказательством мошенничества, не определяет виновность и сама по себе не должна блокировать операции или служить единственным основанием для решений.',
+
+      fraud: {
+        title: 'Предсказание мошенничества',
+        probability: 'Вероятность мошенничества',
+        probabilityShort: 'Вероятность',
+        probabilityHint: 'Оценка по эмоциям в аудио, тексту расшифровки и речевым признакам. Не является доказательством.',
+        modalities: 'Вклад модальностей',
+        signals: 'Признаки в расшифровке речи',
+        transcript: 'Расшифровка аудио',
+        showTranscript: 'Показать текст расшифровки',
+        textEmotion: 'Эмоция в тексте',
+        noTranscript: 'Расшифровка недоступна (STT не загружен или речь не распознана).',
+        verdict: {
+          fraud: 'Вероятно мошенничество',
+          not_fraud: 'Мошенничество не выявлено',
+          insufficient_data: 'Недостаточно данных для оценки',
+        },
+        explanations: {
+          fraud: 'Совокупность признаков в аудио и/или расшифровке речи соответствует сценарию мошеннического давления. Требуется дополнительная проверка.',
+          not_fraud: 'Выраженных признаков мошеннического сценария в доступных модальностях не выявлено. Это не исключает мошенничество, не проявившееся в записи.',
+          insufficient_data: 'Недостаточно данных: запись не прошла проверку качества и не распознано достаточно текста для оценки.',
+        },
+        modalityLabels: {
+          audioEmotion: 'Эмоции в аудио',
+          speechBehavior: 'Речевое поведение',
+          textEmotion: 'Эмоции в тексте',
+          scamCues: 'Мошеннические фразы',
+          contextFlags: 'Контекстные признаки',
+        },
+      },
+
+      cueLabels: {
+        SAFE_ACCOUNT: 'Упоминание «безопасного счёта»',
+        CODE_DISCLOSURE: 'Запрос кода из СМС / подтверждения',
+        SECRECY: 'Просьба сохранить в тайне',
+        THIRD_PARTY_INSTRUCTIONS: 'Инструкции третьих лиц / «вам скажут»',
+        AUTHORITY_IMPERSONATION: 'Представление сотрудником банка или органов',
+        URGENCY: 'Давление срочностью',
+        PAYMENT_TRANSFER: 'Указания по переводу денег',
+        REMOTE_ACCESS: 'Просьба установить ПО или перейти по ссылке',
+        PRIZE_REFUND: 'Обещание выигрыша или возврата денег',
+        THREAT_LEGAL: 'Угрозы / уголовное преследование',
+      },
 
       states: {
         insufficientData: 'Недостаточно данных для оценки',
@@ -809,6 +852,8 @@ export const translations = {
         'POSITIVE_AFFECT_LOSS_HIGH': 'Снижение положительной эмоциональной окраски',
         'PERSISTENT_PATTERN': 'Устойчивое сочетание признаков (не менее 2 из 3 фрагментов)',
         'CONTEXT_CONFIRMED': 'Подтверждено контекстными признаками',
+        'SCAM_CUES_DETECTED': 'В расшифровке найдены мошеннические фразы',
+        'TEXT_NEGATIVE_EMOTION': 'Негативная эмоциональная окраска текста',
       },
 
       actions: {
@@ -1863,10 +1908,10 @@ export const translations = {
       }
     },
     externalInfluence: {
-      title: 'Possible External Influence Signal',
-      subtitle: 'Anti-fraud aid from a call recording (pilot)',
-      score: 'Signal Intensity Index',
-      scoreHint: 'Not a probability of fraud.',
+      title: 'Call Anti-Fraud Assessment',
+      subtitle: 'Multimodal fraud assessment: audio + speech transcript (pilot)',
+      score: 'Fraud Probability',
+      scoreHint: 'Automated estimate from audio, text and context; not proof of fraud.',
       quality: 'Audio Quality',
       persistentPattern: 'Persistent Pattern',
       contextConfirmed: 'Context Confirmed',
@@ -1878,7 +1923,50 @@ export const translations = {
       managerAction: 'Manager Action',
       importantNote: 'Important to Know',
       disclaimer:
-        'The result is a pilot signal of possible external influence on the employee. It is not proof of fraud, does not establish culpability, and on its own must not block operations or be the sole basis for decisions.',
+        'The result is an automated estimate of fraud probability from audio emotions, speech behavior, speech transcript and context flags. It is not proof of fraud, does not establish culpability, and on its own must not block operations or be the sole basis for decisions.',
+
+      fraud: {
+        title: 'Fraud Prediction',
+        probability: 'Fraud Probability',
+        probabilityShort: 'Probability',
+        probabilityHint: 'Estimated from audio emotions, transcript text and speech behavior. Not proof of fraud.',
+        modalities: 'Modality Contributions',
+        signals: 'Signals in the Transcript',
+        transcript: 'Audio Transcript',
+        showTranscript: 'Show transcript text',
+        textEmotion: 'Text emotion',
+        noTranscript: 'Transcript unavailable (STT not loaded or no speech recognized).',
+        verdict: {
+          fraud: 'Likely Fraud',
+          not_fraud: 'No Fraud Detected',
+          insufficient_data: 'Insufficient Data for Assessment',
+        },
+        explanations: {
+          fraud: 'The combined audio and/or transcript signals match a fraudulent-pressure scenario. Additional verification is required.',
+          not_fraud: 'No pronounced signs of a fraudulent scenario were found in the available modalities. This does not rule out fraud that did not manifest in the recording.',
+          insufficient_data: 'Insufficient data: the recording failed quality checks and too little text was recognized for an assessment.',
+        },
+        modalityLabels: {
+          audioEmotion: 'Audio Emotions',
+          speechBehavior: 'Speech Behavior',
+          textEmotion: 'Text Emotions',
+          scamCues: 'Scam Phrases',
+          contextFlags: 'Context Flags',
+        },
+      },
+
+      cueLabels: {
+        SAFE_ACCOUNT: '“Safe account” mention',
+        CODE_DISCLOSURE: 'Request for SMS / confirmation code',
+        SECRECY: 'Request to keep it secret',
+        THIRD_PARTY_INSTRUCTIONS: 'Third-party instructions / “they will tell you”',
+        AUTHORITY_IMPERSONATION: 'Impersonating a bank or authority',
+        URGENCY: 'Urgency pressure',
+        PAYMENT_TRANSFER: 'Money transfer instructions',
+        REMOTE_ACCESS: 'Request to install software or follow a link',
+        PRIZE_REFUND: 'Promise of a prize or refund',
+        THREAT_LEGAL: 'Threats / criminal prosecution',
+      },
 
       states: {
         insufficientData: 'Insufficient Data',
@@ -1910,6 +1998,8 @@ export const translations = {
         'POSITIVE_AFFECT_LOSS_HIGH': 'Reduced positive emotional tone',
         'PERSISTENT_PATTERN': 'Persistent pattern (at least 2 of 3 fragments)',
         'CONTEXT_CONFIRMED': 'Confirmed by context flags',
+        'SCAM_CUES_DETECTED': 'Scam phrases found in the transcript',
+        'TEXT_NEGATIVE_EMOTION': 'Negative emotional tone in text',
       },
 
       actions: {

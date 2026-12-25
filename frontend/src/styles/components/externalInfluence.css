@@ -296,3 +296,56 @@
   line-height: 1.6;
   color: var(--color-text-light);
 }
+
+/* Multimodal fraud prediction banner */
+.ei-fraud-banner {
+  margin: var(--spacing-md) 0;
+  padding: var(--spacing-md);
+  border-left: 4px solid var(--color-primary, #2f6fed);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-light, #f7f8fa);
+}
+
+.ei-fraud-banner-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+}
+
+.ei-fraud-label {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-light, #667085);
+}
+
+.ei-fraud-verdict {
+  font-size: 1.25rem;
+}
+
+.ei-fraud-probability {
+  margin-top: 0.35rem;
+  font-size: var(--font-size-sm);
+}
+
+.ei-fraud-explanation {
+  margin: 0.5rem 0 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.5;
+  color: var(--color-text-light, #667085);
+}
+
+.ei-text-emotion {
+  margin: 0 0 0.5rem;
+  font-size: var(--font-size-sm);
+}
+
+.ei-transcript-text {
+  margin: 0.5rem 0 0;
+  padding: var(--spacing-sm);
+  background: var(--color-bg-light, #f7f8fa);
+  border-radius: var(--radius-sm);
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: var(--font-size-sm);
+}

@@ -118,6 +118,30 @@ analytics:
   enabled: true
   path: "logs/analytics.jsonl"
 
+# Anti-fraud / external-influence analysis. All keys are optional; defaults
+# live in audio::ExternalInfluenceConfig. Audio fragments are scored by WavLM
+# emotion + acoustic deviation, then combined with transcript-derived text
+# emotion and Russian scam-cue phrases into a fraud probability.
+external_influence:
+  fragment_seconds: 10.0
+  max_fragments: 5
+  min_tail_ratio: 0.5
+  min_valid_fragments: 3
+  confidence_min: 0.30
+  audio_quality_min: 0.30
+  use_transcript: true
+  min_transcript_chars: 10
+  # Multimodal fraud probability: noisy-OR max contribution per modality.
+  fraud_weight_audio_emotion: 0.45
+  fraud_weight_speech_behavior: 0.25
+  fraud_weight_text_emotion: 0.45
+  fraud_weight_scam_cues: 0.85
+  fraud_weight_context_flags: 0.65
+  fraud_logistic_slope: 6.0
+  fraud_logistic_midpoint: 0.50
+  fraud_decision_threshold: 0.50
+  scam_cue_saturation: 1.5
+
 # Audio burnout analysis. Every key is optional; values below are the
 # built-in defaults, calibrated on the current benchmark/control set with
 # tests/benchmark/BurnoutBenchmark.cpp. The default baseline was previously a

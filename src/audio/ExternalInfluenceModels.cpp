@@ -50,6 +50,34 @@ nlohmann::json ExternalInfluenceResult::toJson() const {
     j["topFactors"] = topFactors;
     j["managerAction"] = managerAction;
 
+    // Multimodal fraud prediction. Kept both top-level (convenient for API
+    // consumers) and grouped (single structured verdict block for the UI).
+    j["fraudProbability"] = fraudProbability;
+    j["fraudVerdict"] = fraudVerdict;
+    j["isFraud"] = isFraud;
+    j["fraudPrediction"] = {
+        {"verdict", fraudVerdict},
+        {"isFraud", isFraud},
+        {"probability", fraudProbability},
+        {"threshold", fraudDecisionThreshold},
+        {"evidence", fraudEvidence},
+        {"signals", fraudReasons},
+        {"scamCueCategories", scamCueCategories},
+        {"modalities", {
+            {"audioEmotion", audioEmotionRisk},
+            {"speechBehavior", speechBehaviorRisk},
+            {"textEmotion", textEmotionRisk},
+            {"scamCues", scamCueRisk},
+            {"contextFlags", contextRisk}
+        }},
+        {"available", {
+            {"audio", audioSufficient},
+            {"transcript", transcriptAvailable},
+            {"textEmotion", textEmotionAvailable},
+            {"context", contextRisk > 0.0 || strongContextCount > 0 || moderateContextCount > 0}
+        }}
+    };
+
     return j;
 }
 
@@ -75,6 +103,20 @@ nlohmann::json ExternalInfluenceResult::diagnosticsToJson() const {
     j["speechCoverage"] = speechCoverage;
     j["baselineReliability"] = baselineReliability;
     j["insufficientReason"] = insufficientReason;
+
+    j["audioScore"] = audioSignalScore;
+    j["audioSufficient"] = audioSufficient;
+    j["textSufficient"] = textSufficient;
+    j["transcriptChars"] = transcriptChars;
+    j["scamCueCategories"] = scamCueCategories;
+    j["fraudReasons"] = fraudReasons;
+    j["fraudEvidence"] = fraudEvidence;
+    j["audioEmotionRisk"] = audioEmotionRisk;
+    j["speechBehaviorRisk"] = speechBehaviorRisk;
+    j["textEmotionRisk"] = textEmotionRisk;
+    j["scamCueRisk"] = scamCueRisk;
+    j["contextRisk"] = contextRisk;
+    j["audioEmotionMean"] = audioEmotionMean;
 
     return j;
 }
