@@ -21,12 +21,14 @@ Python at runtime. Python is used only for model training and for exporting mode
   weighted components: emotional exhaustion (0.25), prosodic flattening (0.25), pause tempo (0.20),
   negative activation (0.15), positive affect loss (0.15). History-aware, returns translation keys
   so the frontend localises the verdict.
-- **External influence (scam) signal** — pilot anti-fraud aid: splits one call recording into
-  consecutive ≤10 s windows and flags a *sustained* combination of emotional tension and two-sided
-  speech-behavior change (tempo/pauses/prosody deviating in either direction) across ≥3 fragments,
-  optionally confirmed by context flags (urgency, coached answers, "safe account", …). Emits a
-  severity status + manager action — **not** fraud proof, never blocks an operation. All weights
-  and boundaries live in the `external_influence:` config section for recalibration.
+- **Anti-fraud / external influence analysis** — pilot fraud predictor over one call recording.
+  Combines WavLM audio emotions and acoustic deviations per ≤10 s window, local whisper.cpp speech
+  transcription + RuBERT text emotions, a Russian scam-cue lexicon (safe account, SMS code,
+  secrecy, authority impersonation, urgency, transfers, remote access, …) and optional context
+  flags into a multimodal `fraudProbability` / `fraudVerdict` (`fraud`, `not_fraud`,
+  `insufficient_data`). Emits a severity status, top factors, manager action and modality
+  diagnostics — **not** fraud proof, never blocks an operation. All weights, thresholds and
+  lexicon saturation live in the `external_influence:` config section for recalibration.
 - **Batch processing pipeline** — Dragonfly/Redis queue with visibility timeouts and
   retries, so long video jobs never block quick single-image requests.
 - **Pluggable storage** — local, NFS, or S3 (MinIO) behind one `FileStorage` interface, selected by
@@ -98,8 +100,13 @@ tests/           unit, integration, end-to-end, benchmarks
 config/          YAML profiles, nginx vhost, systemd unit
 docker/          compose variants for each deployment topology
 monitoring/      prometheus.yml + Grafana provisioning
+docs/solutions/  committed solution notes (rationale, algorithms, verification, limitations)
 contrib/         emotiefflib, minio-cpp, inih (submodules), libtorch, onnxruntime
 ```
+
+Implemented features and significant fixes are documented in [`docs/solutions/`](docs/solutions/README.md)
+(see the index there). Solution notes are committed to git together with the corresponding code
+change so the rationale and verification steps stay discoverable.
 
 ---
 
