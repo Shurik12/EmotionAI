@@ -163,6 +163,17 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/contrib/whisper.cpp/CMakeLists.txt")
     # a Raptor Lake laptop that an Icelake VM lacks) crash with SIGILL during
     # transcription. Off keeps a portable AVX2/FMA baseline and runtime paths.
     set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
+    # x86-64 portable baseline (supported by both the build host and the VM).
+    # Explicit FORCE avoids a stale cache from an earlier GGML_NATIVE=ON build
+    # leaving AVX2/FMA disabled and making inference ~100x slower.
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "x86_64|AMD64")
+        set(GGML_SSE42 ON CACHE BOOL "" FORCE)
+        set(GGML_AVX ON CACHE BOOL "" FORCE)
+        set(GGML_AVX2 ON CACHE BOOL "" FORCE)
+        set(GGML_BMI2 ON CACHE BOOL "" FORCE)
+        set(GGML_FMA ON CACHE BOOL "" FORCE)
+        set(GGML_F16C ON CACHE BOOL "" FORCE)
+    endif()
     set(GGML_AVX_VNNI OFF CACHE BOOL "" FORCE)
     set(GGML_AVX512 OFF CACHE BOOL "" FORCE)
     # The project's default build type is Debug; whisper/ggml CPU inference is

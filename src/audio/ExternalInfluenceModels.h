@@ -126,6 +126,32 @@ struct ExternalInfluenceConfig {
     double confidence_weight_speech_coverage = 0.15;
     double default_baseline_reliability = 0.30;
     double stored_baseline_reliability = 0.70;
+
+    // ---- Transcript / text modality (local whisper.cpp + RuBERT) ----
+    // When enabled, process_external_influence transcribes the call and runs
+    // the local text-emotion model; the analyzer combines those signals with
+    // the audio ones. Re-analysis reuses the stored transcript/emotion.
+    bool use_transcript = true;
+    int min_transcript_chars = 10;       // shorter transcript is not enough for a text-only verdict
+
+    // ---- Multimodal fraud prediction ----
+    // Each modality produces a risk in [0,1]. Available modalities are
+    // combined with a noisy-OR: each weight is the modality's maximum
+    // contribution (not required to sum to 1), so a calm voice does not
+    // dilute explicit scam phrases in the transcript:
+    //   evidence = 1 - product_i (1 - weight_i * risk_i)
+    // Evidence is mapped to a fraud probability with a logistic curve:
+    //   probability = 1 / (1 + exp(-slope * (evidence - midpoint)))
+    // `fraud_decision_threshold` decides the binary verdict.
+    double fraud_weight_audio_emotion = 0.45;
+    double fraud_weight_speech_behavior = 0.25;
+    double fraud_weight_text_emotion = 0.45;
+    double fraud_weight_scam_cues = 0.85;
+    double fraud_weight_context_flags = 0.65;
+    double fraud_logistic_slope = 6.0;
+    double fraud_logistic_midpoint = 0.50;
+    double fraud_decision_threshold = 0.50;
+    double scam_cue_saturation = 1.5;    // ScamCueLexicon saturation constant
 };
 
 //=============================================================================
@@ -167,7 +193,33 @@ struct ExternalInfluenceResult {
     // Scores/components remain populated on rejection so the UI can still show them.
     std::string insufficientReason;
 
-    nlohmann::json toJson() const;          // spec section 9 keys only
+    // ---- Multimodal fraud prediction ----
+    // `score` becomes the estimated probability of fraud (0..1); the legacy
+    // audio-only signal index is kept in `audioSignalScore`.
+    double fraudProbability = 0.0;
+    double fraudEvidence = 0.0;
+    double fraudDecisionThreshold = 0.50;
+    bool isFraud = false;
+    // "fraud" | "not_fraud" | "insufficient_data"
+    std::string fraudVerdict = "insufficient_data";
+
+    double audioSignalScore = 0.0;        // legacy audio-only best rolling median
+    double audioEmotionRisk = 0.0;        // WavLM audio emotions vs baseline
+    double speechBehaviorRisk = 0.0;      // pause/tempo + prosody deviation
+    double textEmotionRisk = 0.0;         // RuBERT emotions on the transcript
+    double scamCueRisk = 0.0;             // scam phrases found in the transcript
+    double contextRisk = 0.0;             // explicit context flags
+
+    bool audioSufficient = false;
+    bool textSufficient = false;
+    bool transcriptAvailable = false;
+    bool textEmotionAvailable = false;
+    int transcriptChars = 0;
+    std::vector<std::string> scamCueCategories;
+    std::vector<std::string> fraudReasons; // human-readable codes, e.g. AUDIO_NEGATIVE_EMOTION
+    nlohmann::json audioEmotionMean = nlohmann::json::object(); // mean WavLM probs over valid fragments
+
+    nlohmann::json toJson() const;          // contract keys
     nlohmann::json diagnosticsToJson() const;
 };
 

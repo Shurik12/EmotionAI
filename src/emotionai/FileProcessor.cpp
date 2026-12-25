@@ -919,9 +919,56 @@ nlohmann::json FileProcessor::process_external_influence(
                  fragments.size(), batched_windows, sequential_windows, inference_ms);
     }
 
+    // Transcript + text emotion for the multimodal fraud predictor. This stage
+    // is best-effort: if whisper/text models are unavailable the analyzer still
+    // works from audio emotions, speech behavior and context flags.
+    nlohmann::json text_data = nlohmann::json::object();
+    if (ei_cfg.use_transcript) {
+        if (stt_loaded_ && transcriber_) {
+            try {
+                report_progress(90);
+                const std::vector<float> pcm_16k = audio.pcm_16k_mono();
+                const Transcriber::Transcript transcript =
+                    transcriber_->transcribePcm(pcm_16k);
+                if (transcript.ok && !transcript.text.empty()) {
+                    text_data["transcript"] = transcript.text;
+                    text_data["language"] = transcript.language;
+                    nlohmann::json segments = nlohmann::json::array();
+                    for (const auto& segment : transcript.segments) {
+                        segments.push_back({
+                            {"start_ms", segment.start_ms},
+                            {"end_ms", segment.end_ms},
+                            {"text", segment.text}
+                        });
+                    }
+                    text_data["segments"] = std::move(segments);
+
+                    if (text_model_loaded_ && text_analyzer_) {
+                        auto text_emotion = text_analyzer_->analyze(transcript.text);
+                        if (!text_emotion.contains("error")) {
+                            text_data["emotion"] = std::move(text_emotion);
+                        } else {
+                            LOG_WARN("External influence: text emotion failed: {}",
+                                     text_emotion.value("error", ""));
+                        }
+                    }
+                    LOG_INFO("External influence: transcript ready (chars={}, segments={})",
+                             transcript.text.size(), transcript.segments.size());
+                } else if (!transcript.ok) {
+                    LOG_WARN("External influence: transcription failed: {}",
+                             transcript.error);
+                }
+            } catch (const std::exception& e) {
+                LOG_WARN("External influence: transcript stage failed: {}", e.what());
+            }
+        } else {
+            LOG_INFO("External influence: transcript stage skipped (STT not loaded)");
+        }
+    }
+
     audio::ExternalInfluenceAnalyzer analyzer(ei_cfg);
     const audio::ExternalInfluenceResult result =
-        analyzer.analyze(fragment_records, baseline, audio_quality, {});
+        analyzer.analyze(fragment_records, baseline, audio_quality, {}, {}, text_data);
 
     nlohmann::json envelope = {
         {"type", "audio_external_influence"},
@@ -932,14 +979,18 @@ nlohmann::json FileProcessor::process_external_influence(
         {"fragment_seconds", ei_cfg.fragment_seconds},
         {"fragments", fragment_records},
         {"audio_quality", audio_quality},
+        {"text_analysis", text_data},
         {"result", result.toJson()},
         {"diagnostics", result.diagnosticsToJson()}
     };
 
     save_json_to_storage(envelope, task_id, "external_influence");
 
-    LOG_INFO("External influence processing complete: Task={}, status={}, score={:.2f}",
-             task_id, audio::statusToString(result.status), result.score);
+    LOG_INFO("External influence processing complete: Task={}, fraud={} (p={:.2f}), "
+             "status={}, transcript_chars={}, scam_cues={}",
+             task_id, result.fraudVerdict, result.fraudProbability,
+             audio::statusToString(result.status), result.transcriptChars,
+             result.scamCueCategories.size());
 
     return envelope;
 }
@@ -954,11 +1005,15 @@ nlohmann::json FileProcessor::analyze_external_influence(
     }
 
     const double audio_quality = analysis_data.value("audio_quality", 0.0);
+    const nlohmann::json text_data =
+        (analysis_data.contains("text_analysis") && analysis_data["text_analysis"].is_object())
+            ? analysis_data["text_analysis"] : nlohmann::json::object();
 
     const audio::ExternalInfluenceConfig ei_cfg = Config::instance().externalInfluence();
     audio::ExternalInfluenceAnalyzer analyzer(ei_cfg);
     const audio::ExternalInfluenceResult result =
-        analyzer.analyze(analysis_data["fragments"], baseline, audio_quality, context_flags);
+        analyzer.analyze(analysis_data["fragments"], baseline, audio_quality,
+                         context_flags, {}, text_data);
 
     nlohmann::json response = result.toJson();
     response["diagnostics"] = result.diagnosticsToJson();

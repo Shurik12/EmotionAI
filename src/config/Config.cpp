@@ -298,6 +298,19 @@ bool Config::loadFromFile(const std::string &config_path)
             cfg.confidence_weight_speech_coverage = ei["confidence_weight_speech_coverage"].as<double>(cfg.confidence_weight_speech_coverage);
             cfg.default_baseline_reliability = ei["default_baseline_reliability"].as<double>(cfg.default_baseline_reliability);
             cfg.stored_baseline_reliability = ei["stored_baseline_reliability"].as<double>(cfg.stored_baseline_reliability);
+
+            cfg.use_transcript = ei["use_transcript"].as<bool>(cfg.use_transcript);
+            cfg.min_transcript_chars = ei["min_transcript_chars"].as<int>(cfg.min_transcript_chars);
+
+            cfg.fraud_weight_audio_emotion = ei["fraud_weight_audio_emotion"].as<double>(cfg.fraud_weight_audio_emotion);
+            cfg.fraud_weight_speech_behavior = ei["fraud_weight_speech_behavior"].as<double>(cfg.fraud_weight_speech_behavior);
+            cfg.fraud_weight_text_emotion = ei["fraud_weight_text_emotion"].as<double>(cfg.fraud_weight_text_emotion);
+            cfg.fraud_weight_scam_cues = ei["fraud_weight_scam_cues"].as<double>(cfg.fraud_weight_scam_cues);
+            cfg.fraud_weight_context_flags = ei["fraud_weight_context_flags"].as<double>(cfg.fraud_weight_context_flags);
+            cfg.fraud_logistic_slope = ei["fraud_logistic_slope"].as<double>(cfg.fraud_logistic_slope);
+            cfg.fraud_logistic_midpoint = ei["fraud_logistic_midpoint"].as<double>(cfg.fraud_logistic_midpoint);
+            cfg.fraud_decision_threshold = ei["fraud_decision_threshold"].as<double>(cfg.fraud_decision_threshold);
+            cfg.scam_cue_saturation = ei["scam_cue_saturation"].as<double>(cfg.scam_cue_saturation);
         }
 
         if (root["burnout"])

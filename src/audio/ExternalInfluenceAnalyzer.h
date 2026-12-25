@@ -45,7 +45,8 @@ public:
         const nlohmann::json& baseline,       // {} -> burnout_config.defaultBaselineJson()
         double audio_quality,                 // whole-call quality, 0..1
         const std::vector<std::string>& context_flags = {},
-        const nlohmann::json& burnout_config = {}) const;  // {} -> default BurnoutConfig
+        const nlohmann::json& burnout_config = {},  // {} -> default BurnoutConfig
+        const nlohmann::json& text_data = {}) const; // {transcript, emotion, ...}
 
 private:
     ExternalInfluenceConfig cfg_;
