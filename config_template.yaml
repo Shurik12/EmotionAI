@@ -110,6 +110,8 @@ stt:
   language: "ru"
   threads: 8
   max_duration_seconds: 3600
+  # Wall-clock budget per transcription; on timeout returns partial segments.
+  timeout_seconds: 120
 
 # Structured analytics event log (contest requirement 5.1). One JSON object per
 # line: anonymized user id, UTC timestamp, traffic source, call type,
@@ -131,6 +133,9 @@ external_influence:
   audio_quality_min: 0.30
   use_transcript: true
   min_transcript_chars: 10
+  # First N seconds of audio sent to whisper for this mode (0 = stt.max_duration_seconds).
+  # Task latency is additionally bounded by stt.timeout_seconds.
+  max_transcript_seconds: 180
   # Multimodal fraud probability: noisy-OR max contribution per modality.
   fraud_weight_audio_emotion: 0.45
   fraud_weight_speech_behavior: 0.25

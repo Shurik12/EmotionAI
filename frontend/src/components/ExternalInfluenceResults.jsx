@@ -93,6 +93,9 @@ export const ExternalInfluenceResults = ({ results }) => {
   const scamCueCategories = fraud.scamCueCategories || res.scamCueCategories || [];
   const textAnalysis = envelope.text_analysis || {};
   const transcript = textAnalysis.transcript || '';
+  const transcriptIncomplete = Boolean(
+    textAnalysis.timed_out || textAnalysis.duration_limited
+  );
   const textEmotion = textAnalysis.emotion || null;
   const textMain = textEmotion?.main_prediction || null;
 
@@ -318,6 +321,11 @@ export const ExternalInfluenceResults = ({ results }) => {
           {transcript && (
             <details className="ei-transcript-details">
               <summary>{t('externalInfluence.fraud.showTranscript')}</summary>
+              {transcriptIncomplete && (
+                <p className="ei-transcript-note">
+                  {t('externalInfluence.fraud.transcriptIncomplete')}
+                </p>
+              )}
               <p className="ei-transcript-text">{transcript}</p>
             </details>
           )}
