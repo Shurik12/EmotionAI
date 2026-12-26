@@ -195,6 +195,7 @@ void FileProcessor::initialize_models()
         if (transcriber->load(stt_cfg.model_path, stt_cfg.language,
                               stt_cfg.threads, stt_cfg.max_duration_seconds, &err))
         {
+            transcriber->setTimeoutSeconds(stt_cfg.timeout_seconds);
             transcriber_ = std::move(transcriber);
             stt_loaded_ = true;
         }
@@ -928,11 +929,18 @@ nlohmann::json FileProcessor::process_external_influence(
             try {
                 report_progress(90);
                 const std::vector<float> pcm_16k = audio.pcm_16k_mono();
+                Transcriber::TranscribeOptions transcribe_options;
+                transcribe_options.max_audio_seconds = ei_cfg.max_transcript_seconds;
+                transcribe_options.progress_callback = [&report_progress](int percent) {
+                    report_progress(90 + std::clamp(percent, 0, 100) * 5 / 100);
+                };
                 const Transcriber::Transcript transcript =
-                    transcriber_->transcribePcm(pcm_16k);
+                    transcriber_->transcribePcm(pcm_16k, transcribe_options);
                 if (transcript.ok && !transcript.text.empty()) {
                     text_data["transcript"] = transcript.text;
                     text_data["language"] = transcript.language;
+                    text_data["timed_out"] = transcript.timed_out;
+                    text_data["duration_limited"] = transcript.duration_limited;
                     nlohmann::json segments = nlohmann::json::array();
                     for (const auto& segment : transcript.segments) {
                         segments.push_back({
@@ -952,8 +960,10 @@ nlohmann::json FileProcessor::process_external_influence(
                                      text_emotion.value("error", ""));
                         }
                     }
-                    LOG_INFO("External influence: transcript ready (chars={}, segments={})",
-                             transcript.text.size(), transcript.segments.size());
+                    LOG_INFO("External influence: transcript ready (chars={}, segments={}, "
+                             "timed_out={}, duration_limited={})",
+                             transcript.text.size(), transcript.segments.size(),
+                             transcript.timed_out, transcript.duration_limited);
                 } else if (!transcript.ok) {
                     LOG_WARN("External influence: transcription failed: {}",
                              transcript.error);

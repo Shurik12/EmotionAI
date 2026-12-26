@@ -158,6 +158,9 @@ private:
 		std::string language{"ru"};
 		int threads{8};
 		int max_duration_seconds{3600};
+		// Wall-clock budget per transcription. On timeout whisper is aborted
+		// and any completed segments are returned as a partial transcript.
+		double timeout_seconds{120.0};
 	};
 
 	struct ClusterConfig

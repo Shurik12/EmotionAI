@@ -1,7 +1,9 @@
 #include "Transcriber.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <filesystem>
 #include <sstream>
 
@@ -25,6 +27,49 @@ namespace
             --end;
         return s.substr(begin, end - begin);
     }
+
+#ifdef HAVE_WHISPER
+    struct WhisperAbortState
+    {
+        std::chrono::steady_clock::time_point deadline{};
+        bool has_deadline{false};
+        std::atomic<bool> aborted{false};
+    };
+
+    bool whisperAbortCallback(void* data)
+    {
+        auto* state = static_cast<WhisperAbortState*>(data);
+        if (!state || !state->has_deadline)
+            return false;
+        if (std::chrono::steady_clock::now() >= state->deadline)
+        {
+            state->aborted.store(true);
+            return true;
+        }
+        return false;
+    }
+
+    struct WhisperProgressState
+    {
+        const std::function<void(int)>* callback{nullptr};
+        int last_logged{-10};
+    };
+
+    void whisperProgressCallback(whisper_context* /*ctx*/, whisper_state* /*state*/,
+                                 int progress, void* data)
+    {
+        auto* progress_state = static_cast<WhisperProgressState*>(data);
+        if (!progress_state)
+            return;
+        if (progress >= progress_state->last_logged + 10 || progress >= 100)
+        {
+            LOG_INFO("Speech-to-text progress: {}%", progress);
+            progress_state->last_logged = progress;
+        }
+        if (progress_state->callback && *progress_state->callback)
+            (*progress_state->callback)(progress);
+    }
+#endif
 
     std::string resolveModelPath(const std::string& path)
     {
@@ -124,7 +169,18 @@ bool Transcriber::load(const std::string& model_path,
 #endif
 }
 
+void Transcriber::setTimeoutSeconds(double seconds)
+{
+    timeout_seconds_ = seconds > 0.0 ? seconds : 0.0;
+}
+
 Transcriber::Transcript Transcriber::transcribePcm(const std::vector<float>& pcm16k)
+{
+    return transcribePcm(pcm16k, TranscribeOptions{});
+}
+
+Transcriber::Transcript Transcriber::transcribePcm(const std::vector<float>& pcm16k,
+                                                   const TranscribeOptions& options)
 {
     Transcript transcript;
     transcript.language = language_;
@@ -146,9 +202,23 @@ Transcriber::Transcript Transcriber::transcribePcm(const std::vector<float>& pcm
 
     try
     {
+        const int max_audio_seconds = options.max_audio_seconds > 0
+            ? options.max_audio_seconds : max_duration_seconds_;
         const std::size_t max_samples =
-            static_cast<std::size_t>(max_duration_seconds_) * 16000u;
+            static_cast<std::size_t>(std::max(1, max_audio_seconds)) * 16000u;
         const std::size_t sample_count = std::min(pcm16k.size(), max_samples);
+        transcript.duration_limited = pcm16k.size() > sample_count;
+
+        const double timeout = options.timeout_seconds > 0.0
+            ? options.timeout_seconds : timeout_seconds_;
+        WhisperAbortState abort_state;
+        if (timeout > 0.0)
+        {
+            abort_state.has_deadline = true;
+            abort_state.deadline = std::chrono::steady_clock::now() +
+                std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                    std::chrono::duration<double>(timeout));
+        }
 
         std::lock_guard<std::mutex> lock(mutex_);
         whisper_context* ctx = static_cast<whisper_context*>(ctx_);
@@ -173,9 +243,27 @@ Transcriber::Transcript Transcriber::transcribePcm(const std::vector<float>& pcm
             params.detect_language = true;
         }
 
+        WhisperProgressState progress_state;
+        progress_state.callback = &options.progress_callback;
+        params.progress_callback = &whisperProgressCallback;
+        params.progress_callback_user_data = &progress_state;
+        params.abort_callback = &whisperAbortCallback;
+        params.abort_callback_user_data = &abort_state;
+
+        const double audio_seconds = static_cast<double>(sample_count) / 16000.0;
+        LOG_INFO("Speech-to-text started: {:.1f}s audio, max_seconds={}, timeout_seconds={}, "
+                 "duration_limited={}, threads={}",
+                 audio_seconds, max_audio_seconds, timeout,
+                 transcript.duration_limited, threads_);
+
+        const auto started = std::chrono::steady_clock::now();
         const int rc = whisper_full(ctx, params, pcm16k.data(),
                                     static_cast<int>(sample_count));
-        if (rc != 0)
+        const double elapsed_ms = std::chrono::duration<double, std::milli>(
+            std::chrono::steady_clock::now() - started).count();
+        transcript.timed_out = abort_state.aborted.load();
+
+        if (rc != 0 && !transcript.timed_out)
         {
             transcript.error = "whisper_full_failed";
             LOG_ERROR("Whisper transcription failed (rc={})", rc);
@@ -203,7 +291,31 @@ Transcriber::Transcript Transcriber::transcribePcm(const std::vector<float>& pcm
         }
 
         transcript.text = full_text;
+        if (transcript.timed_out && transcript.segments.empty())
+        {
+            transcript.error = "transcription_timed_out";
+            transcript.ok = false;
+            LOG_WARN("Speech-to-text timed out after {:.0f} ms with no completed segments "
+                     "(audio={:.1f}s, timeout={:.0f}s)",
+                     elapsed_ms, audio_seconds, timeout);
+            return transcript;
+        }
+
         transcript.ok = true;
+        if (transcript.timed_out)
+        {
+            LOG_WARN("Speech-to-text timed out after {:.0f} ms; returning partial transcript "
+                     "(segments={}, chars={}, audio={:.1f}s, timeout={:.0f}s)",
+                     elapsed_ms, transcript.segments.size(), transcript.text.size(),
+                     audio_seconds, timeout);
+        }
+        else
+        {
+            LOG_INFO("Speech-to-text finished in {:.0f} ms (segments={}, chars={}, "
+                     "duration_limited={})",
+                     elapsed_ms, transcript.segments.size(), transcript.text.size(),
+                     transcript.duration_limited);
+        }
         return transcript;
     }
     catch (const std::exception& e)

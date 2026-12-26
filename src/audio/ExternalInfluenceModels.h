@@ -133,6 +133,10 @@ struct ExternalInfluenceConfig {
     // the audio ones. Re-analysis reuses the stored transcript/emotion.
     bool use_transcript = true;
     int min_transcript_chars = 10;       // shorter transcript is not enough for a text-only verdict
+    // Only the first N seconds of the call are sent to whisper for external
+    // influence; 0 = use stt.max_duration_seconds. Combined with the
+    // stt.timeout_seconds wall-clock deadline this bounds task latency on CPU.
+    int max_transcript_seconds = 180;
 
     // ---- Multimodal fraud prediction ----
     // Each modality produces a risk in [0,1]. Available modalities are

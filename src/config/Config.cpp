@@ -145,6 +145,7 @@ bool Config::loadFromFile(const std::string &config_path)
             cfg.language = stt["language"].as<std::string>(cfg.language);
             cfg.threads = stt["threads"].as<int>(cfg.threads);
             cfg.max_duration_seconds = stt["max_duration_seconds"].as<int>(cfg.max_duration_seconds);
+            cfg.timeout_seconds = stt["timeout_seconds"].as<double>(cfg.timeout_seconds);
         }
 
         if (root["cluster"])
@@ -301,6 +302,7 @@ bool Config::loadFromFile(const std::string &config_path)
 
             cfg.use_transcript = ei["use_transcript"].as<bool>(cfg.use_transcript);
             cfg.min_transcript_chars = ei["min_transcript_chars"].as<int>(cfg.min_transcript_chars);
+            cfg.max_transcript_seconds = ei["max_transcript_seconds"].as<int>(cfg.max_transcript_seconds);
 
             cfg.fraud_weight_audio_emotion = ei["fraud_weight_audio_emotion"].as<double>(cfg.fraud_weight_audio_emotion);
             cfg.fraud_weight_speech_behavior = ei["fraud_weight_speech_behavior"].as<double>(cfg.fraud_weight_speech_behavior);

@@ -788,6 +788,7 @@ export const translations = {
         signals: 'Признаки в расшифровке речи',
         transcript: 'Расшифровка аудио',
         showTranscript: 'Показать текст расшифровки',
+        transcriptIncomplete: 'Расшифровка неполная: достигнут лимит времени или длительности аудио.',
         textEmotion: 'Эмоция в тексте',
         noTranscript: 'Расшифровка недоступна (STT не загружен или речь не распознана).',
         verdict: {
@@ -1934,6 +1935,7 @@ export const translations = {
         signals: 'Signals in the Transcript',
         transcript: 'Audio Transcript',
         showTranscript: 'Show transcript text',
+        transcriptIncomplete: 'Transcript is incomplete: the time or audio-duration limit was reached.',
         textEmotion: 'Text emotion',
         noTranscript: 'Transcript unavailable (STT not loaded or no speech recognized).',
         verdict: {
