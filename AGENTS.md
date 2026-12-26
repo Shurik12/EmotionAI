@@ -237,7 +237,12 @@ context flags into `ExternalInfluenceAnalyzer::analyze(..., text_data)`.
 (`audioScore`, `audioEmotionMean`, `scamCueCategories`, sub-risks). `score` now equals
 the fraud probability; `audioSignalScore` preserves the old audio-only index. Missing
 transcript does not block audio-only verdicts, and a usable transcript can yield a
-text-only verdict even when audio gates fail. Lexicon categories are Russian stems
+text-only verdict even when audio gates fail. Transcription latency is bounded:
+`external_influence.max_transcript_seconds` (default 180) caps the audio sent to
+whisper and `stt.timeout_seconds` (default 120, wall clock) aborts via whisper's
+`abort_callback`, returning any completed segments as a partial transcript
+(`text_analysis.timed_out`/`duration_limited`); progress is logged and pushed to
+`/api/progress`. Lexicon categories are Russian stems
 with a small gap matcher (see `ScamCueLexicon.cpp`); weights are noisy-OR max
 contributions in `ExternalInfluenceConfig` and can be tuned in `external_influence:`.
 Unit tests: `tests/unit/audio/ExternalInfluenceAnalyzerTest.cpp`.
